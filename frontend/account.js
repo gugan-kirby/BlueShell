@@ -1,0 +1,762 @@
+/* =============================================================
+   account.js — Account page: Cart, Wishlist, Orders, Profile,
+                Checkout, Order Tracking, Invoice
+============================================================= */
+
+/* ---------------------------------------------------------
+   TAB ROUTING
+--------------------------------------------------------- */
+const TABS = ["cart", "wishlist", "orders", "profile", "checkout", "success", "failed", "tracking", "invoice", "login"];
+
+function showTab(id) {
+  TABS.forEach((t) => {
+    const el = document.getElementById("tab-" + t);
+    if (el) el.classList.toggle("hidden", t !== id);
+  });
+  // update sidebar active state
+  document.querySelectorAll("[data-tab]").forEach((btn) => {
+    btn.classList.toggle("bg-brand-50",   btn.dataset.tab === id);
+    btn.classList.toggle("text-brand-600",btn.dataset.tab === id);
+    btn.classList.toggle("font-semibold", btn.dataset.tab === id);
+  });
+  window.scrollTo({ top: 0, behavior: "smooth" });
+  if (id === "cart")     renderCart();
+  if (id === "wishlist") renderWishlist();
+  if (id === "orders")   renderOrders();
+  if (id === "checkout") renderCheckoutSummary();
+  if (id === "tracking") renderTracking();
+  if (id === "invoice")  renderInvoice();
+  if (id === "profile")  loadProfile();
+  if (id === "login")    updateSidebarAuth();
+}
+
+/* ---------------------------------------------------------
+   READ HASH (e.g. account.html#cart)
+--------------------------------------------------------- */
+function readHashTab() {
+  const hash = window.location.hash.replace("#", "");
+  if (TABS.includes(hash)) return hash;
+  return isLoggedIn() ? "cart" : "login";
+}
+
+/* ---------------------------------------------------------
+   CART
+--------------------------------------------------------- */
+function renderCart() {
+  const wrap = document.getElementById("cart-items");
+  if (!wrap) return;
+  if (cart.length === 0) {
+    wrap.innerHTML = emptyStateHTML("Your cart is empty.", "Looks like you haven't added anything yet.", null) +
+      `<div class="text-center -mt-6"><a href="shop.html" class="text-sm font-semibold text-blue-600 hover:underline">Continue Shopping</a></div>`;
+    const panel = document.getElementById("cart-summary-panel");
+    if (panel) panel.classList.add("opacity-50", "pointer-events-none");
+  } else {
+    const panel = document.getElementById("cart-summary-panel");
+    if (panel) panel.classList.remove("opacity-50", "pointer-events-none");
+    wrap.innerHTML = cart.map((c) => {
+      const p = findProduct(c.id);
+      if (!p) return "";
+      return `
+      <div class="flex gap-4 bg-white rounded-2xl border border-slate-200 p-4">
+        <img src="${productImage(p.image)}" class="w-24 h-24 rounded-xl object-cover" alt="${p.name}"/>
+        <div class="flex-1 flex flex-col justify-between">
+          <div>
+            <p class="text-xs text-blue-600 font-semibold uppercase">${p.category}</p>
+            <p class="font-semibold text-slate-900 text-sm">${p.name}</p>
+            <p class="text-sm text-slate-500">${formatINR(p.price)} each</p>
+          </div>
+          <div class="flex items-center justify-between mt-2">
+            <div class="flex items-center border border-slate-300 rounded-lg overflow-hidden">
+              <button data-decrease="${p.id}" class="px-3 py-1 hover:bg-slate-100">−</button>
+              <span class="px-4 py-1 text-sm font-semibold">${c.qty}</span>
+              <button data-increase="${p.id}" class="px-3 py-1 hover:bg-slate-100">+</button>
+            </div>
+            <button data-remove-cart="${p.id}" class="text-xs font-semibold text-red-500 hover:underline">Remove</button>
+          </div>
+        </div>
+        <div class="text-right font-bold text-slate-900">${formatINR(p.price * c.qty)}</div>
+      </div>`;
+    }).join("");
+  }
+  renderCartSummary();
+}
+
+function renderCartSummary() {
+  const { subtotal, discount, shipping, cod, total } = calculateTotal();
+  const html = `
+    <div class="flex justify-between text-sm text-slate-600"><span>Subtotal</span><span>${formatINR(subtotal)}</span></div>
+    ${discount > 0 ? `<div class="flex justify-between text-sm text-emerald-600"><span>Discount ${appliedCoupon ? "(" + appliedCoupon + ")" : ""}</span><span>-${formatINR(discount)}</span></div>` : ""}
+    <div class="flex justify-between text-sm text-slate-600"><span>Shipping</span><span>${shipping === 0 ? "FREE" : formatINR(shipping)}</span></div>
+    ${cod > 0 ? `<div class="flex justify-between text-sm text-slate-600"><span>COD Fee</span><span>${formatINR(cod)}</span></div>` : ""}
+    <div class="border-t border-slate-200 pt-3 flex justify-between font-bold text-slate-900 text-base"><span>Total</span><span>${formatINR(total)}</span></div>`;
+  document.querySelectorAll(".cart-summary-values").forEach((el) => (el.innerHTML = html));
+  document.querySelectorAll(".cart-total-badge").forEach((el) => (el.textContent = formatINR(total)));
+  document.querySelectorAll(".checkout-pay-amount").forEach((el) => (el.textContent = formatINR(total)));
+}
+
+async function applyCoupon() {
+  const input = document.getElementById("coupon-input");
+  const code  = (input?.value || "").trim().toUpperCase();
+  const msgEl = document.getElementById("coupon-message");
+  if (!code) { if (msgEl) msgEl.innerHTML = alertHTML("Please enter a coupon code.", "error"); return; }
+  if (!COUPONS[code]) { if (msgEl) msgEl.innerHTML = alertHTML("Invalid coupon code.", "error"); return; }
+
+  if (isLoggedIn()) {
+    const result = await apiApplyCoupon(code);
+    if (result) {
+      appliedCoupon = code;
+      saveJSON(STORAGE.coupon, appliedCoupon);
+      if (msgEl) msgEl.innerHTML = alertHTML(`Coupon "${code}" applied! Discount: ${formatINR(result.discountAmount)}`, "success");
+      renderCartSummary();
+      toast("Coupon applied");
+      return;
+    }
+    if (msgEl) msgEl.innerHTML = alertHTML("Failed to apply coupon.", "error");
+    return;
+  }
+
+  appliedCoupon = code;
+  saveJSON(STORAGE.coupon, appliedCoupon);
+  if (msgEl) msgEl.innerHTML = alertHTML(`Coupon "${code}" applied!`, "success");
+  renderCartSummary();
+  toast("Coupon applied");
+}
+
+/* ---------------------------------------------------------
+   WISHLIST
+--------------------------------------------------------- */
+function renderWishlist() {
+  const wrap = document.getElementById("wishlist-items");
+  if (!wrap) return;
+  const items = wishlist.map(findProduct).filter(Boolean);
+  if (items.length === 0) {
+    wrap.className = "";
+    wrap.innerHTML = emptyStateHTML("Your wishlist is empty.", "Start adding products you love.", null) +
+      `<div class="text-center -mt-6"><a href="shop.html" class="text-sm font-semibold text-blue-600 hover:underline">Explore Products</a></div>`;
+  } else {
+    wrap.className = "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5";
+    wrap.innerHTML = items.map(productCardHTML).join("");
+  }
+}
+
+function refreshPageGrids() {
+  const activeTab = document.querySelector("[data-tab].bg-brand-50")?.dataset.tab;
+  if (activeTab === "wishlist") renderWishlist();
+  if (activeTab === "cart")     renderCart();
+}
+
+/* ---------------------------------------------------------
+   ORDERS
+--------------------------------------------------------- */
+function renderOrders() {
+  const wrap = document.getElementById("orders-list");
+  if (!wrap) return;
+  if (orders.length === 0) {
+    wrap.innerHTML = emptyStateHTML("No orders yet.", "Your order history will appear here.", null) +
+      `<div class="text-center -mt-6"><a href="shop.html" class="text-sm font-semibold text-blue-600 hover:underline">Start Shopping</a></div>`;
+    return;
+  }
+  wrap.innerHTML = orders.map((o) => `
+    <div class="bg-white rounded-2xl border border-slate-200 p-5">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+        <div>
+          <p class="text-xs text-slate-400 font-medium">Order ID</p>
+          <p class="font-bold text-slate-900">#${o.orderId}</p>
+        </div>
+        <div class="text-sm">
+          <p class="text-slate-400">${new Date(o.createdAt).toLocaleDateString("en-IN", { day: "2-digit", month: "long", year: "numeric" })}</p>
+        </div>
+        <span class="inline-block px-3 py-1 rounded-full text-xs font-semibold ${
+          o.orderStatus === "CONFIRMED" ? "bg-emerald-100 text-emerald-700" : "bg-red-100 text-red-600"
+        }">${o.orderStatus}</span>
+        <p class="font-bold text-slate-900">${formatINR(o.totalAmount)}</p>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        ${o.products.map((p) => `
+          <div class="flex items-center gap-2 text-xs text-slate-600 bg-slate-50 rounded-lg px-3 py-1.5">
+            <span>${p.name}</span><span class="text-slate-400">×${p.qty}</span>
+          </div>`).join("")}
+      </div>
+      ${o.orderStatus === "CONFIRMED" ? `
+      <div class="mt-4 flex gap-3">
+        <button data-view-tracking="${o.orderId}" class="text-xs font-semibold text-brand-600 hover:underline">Track Order</button>
+        <button data-view-invoice="${o.orderId}" class="text-xs font-semibold text-slate-600 hover:underline">View Invoice</button>
+      </div>` : ""}
+    </div>`).join("");
+}
+
+/* ---------------------------------------------------------
+   CHECKOUT
+--------------------------------------------------------- */
+function renderCheckoutSummary() {
+  renderCartSummary();
+  const wrap = document.getElementById("checkout-items-mini");
+  if (!wrap) return;
+  wrap.innerHTML = cart.map((c) => {
+    const p = findProduct(c.id);
+    if (!p) return "";
+    return `<div class="flex justify-between text-sm py-1.5 border-b border-slate-100 last:border-0">
+      <span class="text-slate-600">${p.name} <span class="text-slate-400">×${c.qty}</span></span>
+      <span class="font-medium text-slate-900">${formatINR(p.price * c.qty)}</span>
+    </div>`;
+  }).join("");
+}
+
+function selectDelivery(type) {
+  selectedDeliveryFee = type === "express" ? 99 : 0;
+  document.querySelectorAll("[data-delivery-option]").forEach((el) => {
+    const active = el.dataset.deliveryOption === type;
+    el.classList.toggle("border-blue-600", active);
+    el.classList.toggle("bg-blue-50",      active);
+    el.querySelector(".radio-dot")?.classList.toggle("bg-blue-600", active);
+  });
+  renderCartSummary();
+}
+
+function validateCheckout() {
+  const fields = ["fullname", "email", "phone", "address", "city", "state", "country", "pincode"];
+  let valid = true;
+  fields.forEach((f) => {
+    const el = document.getElementById("ck-" + f);
+    if (!el) return;
+    const empty = !el.value.trim();
+    el.classList.toggle("border-red-400", empty);
+    if (empty) valid = false;
+  });
+  const emailEl = document.getElementById("ck-email");
+  if (emailEl?.value && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailEl.value)) {
+    emailEl.classList.add("border-red-400"); valid = false;
+  }
+  if (!valid) toast("Please fill in all required fields.", "error");
+  return valid;
+}
+
+function selectPaymentMethod(method) {
+  selectedPaymentMethod = method;
+  document.querySelectorAll("[data-payment-option]").forEach((el) => {
+    const active = el.dataset.paymentOption === method;
+    el.classList.toggle("border-blue-600", active);
+    el.classList.toggle("bg-blue-50",      active);
+    el.querySelector(".payment-check")?.classList.toggle("opacity-100", active);
+  });
+  document.querySelectorAll("[data-payment-panel]").forEach((el) => {
+    el.classList.toggle("hidden", el.dataset.paymentPanel !== method);
+  });
+  renderCartSummary();
+}
+
+function verifyUPI() {
+  const input = document.getElementById("upi-id");
+  const msg   = document.getElementById("upi-verify-message");
+  const re    = /^[\w.\-]{2,}@[a-zA-Z]{2,}$/;
+  if (re.test(input?.value.trim())) {
+    if (msg) msg.innerHTML = `<span class="text-emerald-600 font-medium text-sm">✓ UPI ID verified</span>`;
+    if (input) input.dataset.verified = "true";
+  } else {
+    if (msg) msg.innerHTML = `<span class="text-red-500 font-medium text-sm">✕ Invalid UPI ID</span>`;
+    if (input) input.dataset.verified = "false";
+  }
+}
+
+function validatePaymentMethod() {
+  if (!selectedPaymentMethod) { toast("Please select a payment method.", "error"); return false; }
+  if (selectedPaymentMethod === "upi") {
+    const input = document.getElementById("upi-id");
+    if (input?.dataset.verified !== "true") { toast("Please verify your UPI ID first.", "error"); return false; }
+  }
+  if (selectedPaymentMethod === "card") {
+    const num  = document.getElementById("card-number")?.value.replace(/\s/g, "");
+    const exp  = document.getElementById("card-expiry")?.value;
+    const cvv  = document.getElementById("card-cvv")?.value;
+    const name = document.getElementById("card-name")?.value;
+    if (!num || num.length !== 16 || !/^\d{2}\/\d{2}$/.test(exp) || cvv?.length < 3 || !name?.trim()) {
+      toast("Please complete valid card details.", "error"); return false;
+    }
+  }
+  if (selectedPaymentMethod === "netbanking" && !document.querySelector("[data-bank-option].border-blue-600")) {
+    toast("Please select a bank.", "error"); return false;
+  }
+  if (selectedPaymentMethod === "wallet" && !document.querySelector("[data-wallet-option].border-blue-600")) {
+    toast("Please select a wallet.", "error"); return false;
+  }
+  return true;
+}
+
+async function processPayment() {
+  if (!validateCheckout()) { showTab("checkout"); return; }
+  if (!validatePaymentMethod()) return;
+  const modal = document.getElementById("processing-modal");
+  if (modal) modal.classList.remove("hidden");
+
+  const paymentMethodMap = { cod: "COD", upi: "UPI", card: "Card", netbanking: "NetBanking", wallet: "Wallet" };
+  const apiPaymentMethod = paymentMethodMap[selectedPaymentMethod] || selectedPaymentMethod;
+
+  if (isLoggedIn()) {
+    try {
+      const shippingAddress = {
+        name:    document.getElementById("ck-fullname")?.value,
+        phone:   document.getElementById("ck-phone")?.value,
+        street:  document.getElementById("ck-address")?.value,
+        city:    document.getElementById("ck-city")?.value,
+        state:   document.getElementById("ck-state")?.value,
+        pincode: document.getElementById("ck-pincode")?.value,
+      };
+
+      console.log("[Payment] Creating order...", { shippingAddress, paymentMethod: apiPaymentMethod });
+      const orderResult = await apiCreateOrder(shippingAddress, apiPaymentMethod);
+      console.log("[Payment] Order created:", orderResult);
+
+      if (!orderResult || orderResult.message) {
+        const errMsg = orderResult?.message || "Order creation failed";
+        console.error("[Payment] Order failed:", errMsg);
+        if (modal) modal.classList.add("hidden");
+        toast("Order failed: " + errMsg, "error");
+        return;
+      }
+
+      const paymentDetails = {};
+      if (selectedPaymentMethod === "upi") paymentDetails.upiId = document.getElementById("upi-id")?.value;
+      if (selectedPaymentMethod === "card") paymentDetails.cardLast4 = (document.getElementById("card-number")?.value || "").replace(/\s/g, "").slice(-4);
+      if (selectedPaymentMethod === "netbanking") paymentDetails.bankName = document.querySelector("[data-bank-option].border-blue-600")?.textContent;
+      if (selectedPaymentMethod === "wallet") paymentDetails.walletName = document.querySelector("[data-wallet-option].border-blue-600")?.textContent;
+
+      console.log("[Payment] Saving payment...", { orderId: orderResult._id, method: apiPaymentMethod, details: paymentDetails });
+      const paymentResult = await apiCreatePayment(orderResult._id, apiPaymentMethod, paymentDetails);
+      console.log("[Payment] Payment saved:", paymentResult);
+
+      if (!paymentResult || paymentResult.message) {
+        console.warn("[Payment] Payment record save failed (order still created):", paymentResult?.message);
+      }
+
+      setTimeout(async () => {
+        if (modal) modal.classList.add("hidden");
+        await syncOrdersFromAPI();
+        currentOrder = orders[0] || null;
+        cart = []; appliedCoupon = null;
+        saveJSON(STORAGE.cart, cart);
+        saveJSON(STORAGE.coupon, null);
+        updateCartCount();
+        document.getElementById("success-order-id").textContent = "#" + (orderResult._id || "N/A");
+        document.getElementById("success-amount").textContent = formatINR(orderResult.totalPrice || 0);
+        const delivery = new Date();
+        delivery.setDate(delivery.getDate() + 4);
+        document.getElementById("success-delivery").textContent = delivery.toLocaleDateString("en-IN", { day: "2-digit", month: "long", year: "numeric" });
+        showTab("success");
+      }, 2200);
+      return;
+    } catch (e) {
+      console.error("[Payment] Backend error:", e.message);
+      if (modal) modal.classList.add("hidden");
+      toast("Payment failed: " + e.message, "error");
+      return;
+    }
+  }
+
+  console.warn("[Payment] Not logged in — saving to localStorage only");
+  toast("Please login to save order to database", "error");
+  if (modal) modal.classList.add("hidden");
+  showTab("login");
+}
+
+function generateOrderId() {
+  const now = new Date();
+  return `BS${now.getFullYear()}${String(now.getMonth()+1).padStart(2,"0")}${String(now.getDate()).padStart(2,"0")}${String(Math.floor(Math.random()*900)+100)}`;
+}
+
+function saveOrder(status) {
+  const { subtotal, discount, shipping, cod, total } = calculateTotal();
+  const order = {
+    orderId: generateOrderId(),
+    products: cart.map((c) => ({ id: c.id, qty: c.qty, name: findProduct(c.id)?.name, price: findProduct(c.id)?.price })),
+    customer: {
+      name:    document.getElementById("ck-fullname")?.value,
+      email:   document.getElementById("ck-email")?.value,
+      phone:   document.getElementById("ck-phone")?.value,
+      address: document.getElementById("ck-address")?.value,
+      city:    document.getElementById("ck-city")?.value,
+      state:   document.getElementById("ck-state")?.value,
+      country: document.getElementById("ck-country")?.value,
+      pincode: document.getElementById("ck-pincode")?.value,
+    },
+    subtotal, discount, shipping, cod, totalAmount: total,
+    paymentMethod: selectedPaymentMethod,
+    paymentStatus: status,
+    orderStatus: status === "SUCCESS" ? "CONFIRMED" : "FAILED",
+    createdAt: new Date().toISOString(),
+  };
+  orders.unshift(order);
+  saveJSON(STORAGE.orders, orders);
+  return order;
+}
+
+function showPaymentSuccess() {
+  currentOrder = saveOrder("SUCCESS");
+  document.getElementById("success-order-id").textContent  = "#" + currentOrder.orderId;
+  document.getElementById("success-amount").textContent     = formatINR(currentOrder.totalAmount);
+  const delivery = new Date();
+  delivery.setDate(delivery.getDate() + 4);
+  document.getElementById("success-delivery").textContent  = delivery.toLocaleDateString("en-IN", { day: "2-digit", month: "long", year: "numeric" });
+  cart = []; appliedCoupon = null;
+  saveJSON(STORAGE.cart, cart);
+  saveJSON(STORAGE.coupon, null);
+  updateCartCount();
+  showTab("success");
+}
+function showPaymentFailed() {
+  showTab("failed");
+}
+
+/* ---------------------------------------------------------
+   ORDER TRACKING
+--------------------------------------------------------- */
+function renderTracking(orderId) {
+  const order = orderId ? orders.find((o) => o.orderId === orderId) : (currentOrder || orders[0]);
+  const wrap  = document.getElementById("tracking-content");
+  if (!wrap) return;
+  if (!order) { wrap.innerHTML = emptyStateHTML("No orders yet.", "Place an order to track it here.", null); return; }
+  const stages = ["Order Confirmed", "Processing", "Packed", "Shipped", "Out for Delivery", "Delivered"];
+  const currentIndex = 1;
+  wrap.innerHTML = `
+    <div class="bg-white rounded-2xl border border-slate-200 p-6 mb-6">
+      <p class="text-sm text-slate-500">Order ID</p>
+      <p class="text-lg font-bold text-slate-900">#${order.orderId}</p>
+    </div>
+    <div class="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 overflow-x-auto">
+      <div class="flex items-center justify-between relative min-w-[560px]">
+        <div class="absolute top-4 left-0 right-0 h-1 bg-slate-100"></div>
+        <div class="absolute top-4 left-0 h-1 bg-blue-600" style="width:${(currentIndex / (stages.length - 1)) * 100}%"></div>
+        ${stages.map((s, i) => `
+          <div class="relative z-10 flex flex-col items-center gap-2 flex-1">
+            <div class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold ${i <= currentIndex ? "bg-blue-600 text-white" : "bg-slate-200 text-slate-500"}">${i <= currentIndex ? "✓" : i + 1}</div>
+            <p class="text-[11px] text-center font-medium ${i <= currentIndex ? "text-slate-900" : "text-slate-400"} max-w-[70px]">${s}</p>
+          </div>`).join("")}
+      </div>
+    </div>`;
+}
+
+/* ---------------------------------------------------------
+   INVOICE
+--------------------------------------------------------- */
+function renderInvoice(orderId) {
+  const order = orderId ? orders.find((o) => o.orderId === orderId) : (currentOrder || orders[0]);
+  const wrap  = document.getElementById("invoice-content");
+  if (!wrap) return;
+  if (!order) { wrap.innerHTML = emptyStateHTML("No orders yet.", "Your invoice will appear after checkout.", null); return; }
+  wrap.innerHTML = `
+    <div class="flex justify-between items-start mb-8">
+      <div>
+        <p class="text-2xl font-extrabold text-blue-600">BlueShell</p>
+        <p class="text-xs text-slate-500 mt-1">www.blueshell.example · support@blueshell.example</p>
+      </div>
+      <div class="text-right">
+        <p class="text-sm font-semibold text-slate-900">Invoice</p>
+        <p class="text-xs text-slate-500">Order #${order.orderId}</p>
+        <p class="text-xs text-slate-500">${new Date(order.createdAt).toLocaleDateString("en-IN", { day: "2-digit", month: "long", year: "numeric" })}</p>
+      </div>
+    </div>
+    <div class="grid grid-cols-2 gap-6 mb-8 text-sm">
+      <div>
+        <p class="text-xs uppercase text-slate-400 font-semibold mb-1">Billed To</p>
+        <p class="font-medium text-slate-900">${order.customer.name}</p>
+        <p class="text-slate-500">${order.customer.address}, ${order.customer.city}</p>
+        <p class="text-slate-500">${order.customer.state}, ${order.customer.country} - ${order.customer.pincode}</p>
+        <p class="text-slate-500">${order.customer.email} · ${order.customer.phone}</p>
+      </div>
+      <div class="text-right">
+        <p class="text-xs uppercase text-slate-400 font-semibold mb-1">Payment</p>
+        <p class="font-medium text-slate-900 capitalize">${order.paymentMethod}</p>
+        <p class="text-emerald-600 font-medium">${order.paymentStatus}</p>
+      </div>
+    </div>
+    <table class="w-full text-sm mb-6">
+      <thead><tr class="border-b border-slate-200 text-slate-500 text-xs uppercase">
+        <th class="text-left py-2">Product</th><th class="text-center py-2">Qty</th><th class="text-right py-2">Price</th><th class="text-right py-2">Total</th>
+      </tr></thead>
+      <tbody>
+        ${order.products.map((p) => `<tr class="border-b border-slate-100">
+          <td class="py-2 text-slate-800">${p.name}</td>
+          <td class="py-2 text-center text-slate-600">${p.qty}</td>
+          <td class="py-2 text-right text-slate-600">${formatINR(p.price)}</td>
+          <td class="py-2 text-right font-medium text-slate-900">${formatINR(p.price * p.qty)}</td>
+        </tr>`).join("")}
+      </tbody>
+    </table>
+    <div class="flex justify-end">
+      <div class="w-64 space-y-1.5 text-sm">
+        <div class="flex justify-between text-slate-600"><span>Subtotal</span><span>${formatINR(order.subtotal)}</span></div>
+        <div class="flex justify-between text-slate-600"><span>Discount</span><span>-${formatINR(order.discount)}</span></div>
+        <div class="flex justify-between text-slate-600"><span>Shipping</span><span>${order.shipping === 0 ? "FREE" : formatINR(order.shipping)}</span></div>
+        ${order.cod ? `<div class="flex justify-between text-slate-600"><span>COD Fee</span><span>${formatINR(order.cod)}</span></div>` : ""}
+        <div class="flex justify-between font-bold text-slate-900 border-t border-slate-200 pt-2"><span>Total</span><span>${formatINR(order.totalAmount)}</span></div>
+      </div>
+    </div>`;
+}
+
+/* ---------------------------------------------------------
+   LOGIN / REGISTER
+--------------------------------------------------------- */
+function updateSidebarAuth() {
+  const loginBtn   = document.getElementById("sidebar-login-btn");
+  const logoutBtn  = document.getElementById("logout-btn");
+  const loginLabel = document.getElementById("sidebar-login-label");
+  if (isLoggedIn()) {
+    if (loginBtn) loginBtn.classList.add("hidden");
+    if (logoutBtn) logoutBtn.classList.remove("hidden");
+  } else {
+    if (loginBtn) loginBtn.classList.remove("hidden");
+    if (loginBtn) loginBtn.classList.remove("hidden");
+    if (loginLabel) loginLabel.textContent = "Sign In";
+    if (logoutBtn) logoutBtn.classList.add("hidden");
+  }
+}
+
+async function handleLogin(e) {
+  e.preventDefault();
+  const email    = document.getElementById("login-email").value.trim();
+  const password = document.getElementById("login-password").value;
+  const msgEl    = document.getElementById("login-message");
+  const btn      = document.getElementById("login-btn");
+
+  if (!email || !password) { msgEl.innerHTML = alertHTML("Please fill in all fields.", "error"); return; }
+
+  btn.disabled = true;
+  btn.textContent = "Signing in…";
+  const data = await apiLogin(email, password);
+  btn.disabled = false;
+  btn.textContent = "Sign In";
+
+  if (!data) { msgEl.innerHTML = alertHTML("Login failed. Please try again.", "error"); return; }
+  if (!data.user) { msgEl.innerHTML = alertHTML(data.message || "Invalid email or password", "error"); return; }
+
+  /* No token — the validated user object is stored locally only */
+  toast("Signed in successfully!");
+  renderUserChip();
+  await syncCartFromAPI();
+  await syncOrdersFromAPI();
+  await syncWishlistFromAPI();
+  updateSidebarAuth();
+
+  /* Admins land straight on the admin dashboard */
+  if (currentUser()?.role === "admin") {
+    window.location.href = "admin-dashboard.html";
+    return;
+  }
+  loadProfile();
+  showTab("cart");
+}
+
+async function handleRegister(e) {
+  e.preventDefault();
+  const name     = document.getElementById("register-name").value.trim();
+  const email    = document.getElementById("register-email").value.trim();
+  const password = document.getElementById("register-password").value;
+  const msgEl    = document.getElementById("register-message");
+  const btn      = document.getElementById("register-btn");
+
+  if (!name || !email || !password) { msgEl.innerHTML = alertHTML("Please fill in all fields.", "error"); return; }
+  if (password.length < 6) { msgEl.innerHTML = alertHTML("Password must be at least 6 characters.", "error"); return; }
+
+  btn.disabled = true;
+  btn.textContent = "Creating account…";
+  const data = await apiRegister(name, email, password);
+  btn.disabled = false;
+  btn.textContent = "Create Account";
+
+  if (!data) { msgEl.innerHTML = alertHTML("Registration failed. Please try again.", "error"); return; }
+  if (!data.user) { msgEl.innerHTML = alertHTML(data.message || "Registration failed", "error"); return; }
+
+  /* User object stored locally — no token involved */
+  toast("Account created! Welcome to BlueShell.");
+  renderUserChip();
+  updateSidebarAuth();
+  loadProfile();
+  showTab("cart");
+}
+
+function handleLogout() {
+  apiLogout();
+  cart = []; wishlist = []; orders = []; appliedCoupon = null;
+  saveJSON(STORAGE.cart, cart);
+  saveJSON(STORAGE.wishlist, wishlist);
+  saveJSON(STORAGE.orders, orders);
+  saveJSON(STORAGE.coupon, null);
+  updateCartCount();
+  updateWishlistCount();
+  renderUserChip();
+  updateSidebarAuth();
+  toast("Logged out", "info");
+  showTab("login");
+}
+
+/* ---------------------------------------------------------
+   PROFILE
+--------------------------------------------------------- */
+async function loadProfile() {
+  if (!isLoggedIn()) return;
+  const data = await apiGetProfile();
+  if (!data) return;
+  document.getElementById("pf-name").value    = data.name || "";
+  document.getElementById("pf-email").value   = data.email || "";
+  document.getElementById("pf-phone").value   = data.phone || "";
+  document.getElementById("pf-city").value    = data.address?.city || "";
+  document.getElementById("pf-state").value   = data.address?.state || "";
+  document.getElementById("pf-pincode").value = data.address?.pincode || "";
+  document.getElementById("profile-display-name").textContent = data.name || "BlueShell Member";
+  document.getElementById("profile-display-email").textContent = data.email || "";
+  const initials = (data.name || "BS").split(" ").map((n) => n[0]).join("").toUpperCase().slice(0, 2);
+  document.getElementById("profile-avatar").textContent = initials;
+}
+
+async function saveProfile() {
+  const msgEl = document.getElementById("profile-message");
+  const data = await apiUpdateProfile({
+    name:    document.getElementById("pf-name").value.trim(),
+    phone:   document.getElementById("pf-phone").value.trim(),
+    address: {
+      street:  "",
+      city:    document.getElementById("pf-city").value.trim(),
+      state:   document.getElementById("pf-state").value.trim(),
+      pincode: document.getElementById("pf-pincode").value.trim(),
+    },
+  });
+  if (data) {
+    msgEl.innerHTML = alertHTML("Profile updated!", "success");
+    loadProfile();
+  } else {
+    msgEl.innerHTML = alertHTML("Failed to update profile.", "error");
+  }
+}
+
+/* ---------------------------------------------------------
+   INIT
+--------------------------------------------------------- */
+document.addEventListener("DOMContentLoaded", async () => {
+  await loadProductsFromAPI();
+  await syncCartFromAPI();
+  await syncOrdersFromAPI();
+  await syncWishlistFromAPI();
+
+  initSharedEvents();
+  updateSidebarAuth();
+  showTab(readHashTab());
+
+  document.body.addEventListener("click", (e) => {
+    // sidebar tab nav
+    const tabBtn = e.target.closest("[data-tab]");
+    if (tabBtn) { showTab(tabBtn.dataset.tab); return; }
+
+    // sidebar login button
+    if (e.target.closest("#sidebar-login-btn")) { showTab("login"); return; }
+
+    // logout
+    if (e.target.closest("#logout-btn")) { handleLogout(); return; }
+
+    // show register / show login toggle
+    if (e.target.closest("#show-register")) {
+      document.getElementById("login-form-wrap").classList.add("hidden");
+      document.getElementById("register-form-wrap").classList.remove("hidden");
+      return;
+    }
+    if (e.target.closest("#show-login")) {
+      document.getElementById("register-form-wrap").classList.add("hidden");
+      document.getElementById("login-form-wrap").classList.remove("hidden");
+      return;
+    }
+
+    // save profile
+    if (e.target.closest("#save-profile-btn")) { saveProfile(); return; }
+
+    // cart quantity
+    const decBtn = e.target.closest("[data-decrease]");
+    if (decBtn) { decreaseQuantity(decBtn.dataset.decrease); renderCart(); return; }
+    const incBtn = e.target.closest("[data-increase]");
+    if (incBtn) { increaseQuantity(incBtn.dataset.increase); renderCart(); return; }
+    const remBtn = e.target.closest("[data-remove-cart]");
+    if (remBtn) { removeFromCart(remBtn.dataset.removeCart); renderCart(); return; }
+
+    // checkout proceed
+    if (e.target.closest("#proceed-to-checkout-btn")) { showTab("checkout"); return; }
+
+    // coupon
+    if (e.target.closest("#apply-coupon-btn")) { applyCoupon(); return; }
+
+    // delivery option
+    const delivOpt = e.target.closest("[data-delivery-option]");
+    if (delivOpt) { selectDelivery(delivOpt.dataset.deliveryOption); return; }
+
+    // payment option
+    const payOpt = e.target.closest("[data-payment-option]");
+    if (payOpt) { selectPaymentMethod(payOpt.dataset.paymentOption); return; }
+
+    // bank option
+    const bankOpt = e.target.closest("[data-bank-option]");
+    if (bankOpt) {
+      document.querySelectorAll("[data-bank-option]").forEach((b) => b.classList.remove("border-blue-600", "bg-blue-50"));
+      bankOpt.classList.add("border-blue-600", "bg-blue-50"); return;
+    }
+
+    // wallet option
+    const walletOpt = e.target.closest("[data-wallet-option]");
+    if (walletOpt) {
+      document.querySelectorAll("[data-wallet-option]").forEach((b) => b.classList.remove("border-blue-600", "bg-blue-50"));
+      walletOpt.classList.add("border-blue-600", "bg-blue-50"); return;
+    }
+
+    // verify UPI
+    if (e.target.closest("#verify-upi-btn")) { verifyUPI(); return; }
+
+    // pay now
+    if (e.target.closest("#pay-now-btn")) { processPayment(); return; }
+
+    // retry / change payment
+    if (e.target.closest("#retry-payment-btn") || e.target.closest("#change-payment-btn")) { showTab("checkout"); return; }
+
+    // track order from orders list
+    const trackBtn = e.target.closest("[data-view-tracking]");
+    if (trackBtn) {
+      const ord = orders.find((o) => o.orderId === trackBtn.dataset.viewTracking);
+      if (ord) currentOrder = ord;
+      showTab("tracking");
+      return;
+    }
+
+    // view invoice from orders list
+    const invBtn = e.target.closest("[data-view-invoice]");
+    if (invBtn) {
+      const ord = orders.find((o) => o.orderId === invBtn.dataset.viewInvoice);
+      if (ord) currentOrder = ord;
+      showTab("invoice");
+      return;
+    }
+
+    // print invoice
+    if (e.target.closest("#print-invoice-btn") || e.target.closest("#print-invoice-btn-2")) {
+      showTab("invoice");
+      setTimeout(() => window.print(), 200);
+      return;
+    }
+
+    // continue shopping from success
+    if (e.target.closest("[data-goto-shop]")) { window.location.href = "shop.html"; return; }
+  });
+
+  // Login form submit
+  const loginForm = document.getElementById("login-form");
+  if (loginForm) loginForm.addEventListener("submit", handleLogin);
+
+  // Register form submit
+  const registerForm = document.getElementById("register-form");
+  if (registerForm) registerForm.addEventListener("submit", handleRegister);
+
+  document.body.addEventListener("input", (e) => {
+    if (e.target.name === "card-number-input") {
+      let v = e.target.value.replace(/\D/g, "").slice(0, 16);
+      e.target.value = v.replace(/(.{4})/g, "$1 ").trim();
+    }
+    if (e.target.name === "card-expiry-input") {
+      let v = e.target.value.replace(/\D/g, "").slice(0, 4);
+      if (v.length > 2) v = v.slice(0, 2) + "/" + v.slice(2);
+      e.target.value = v;
+    }
+  });
+});
