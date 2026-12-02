@@ -1,12 +1,13 @@
-const express = require("express");
-const Payment = require("../models/Payment");
-const Order   = require("../models/Order");
+const express       = require("express");
+const Payment       = require("../models/Payment");
+const Order         = require("../models/Order");
+const { adminOnly } = require("../middleware/auth");
 const router = express.Router();
 
 /* ══════════════════════════════════════════════════════════
    GET /api/payments/all — all payments (admin dashboard)
 ══════════════════════════════════════════════════════════ */
-router.get("/all", async (req, res) => {
+router.get("/all", ...adminOnly, async (req, res) => {
   try {
     const payments = await Payment.find()
       .populate("user", "name email")
@@ -80,7 +81,7 @@ router.post("/", async (req, res) => {
 /* ══════════════════════════════════════════════════════════
    PATCH /api/payments/:id/verify — verify a pending payment
 ══════════════════════════════════════════════════════════ */
-router.patch("/:id/verify", async (req, res) => {
+router.patch("/:id/verify", ...adminOnly, async (req, res) => {
   try {
     const payment = await Payment.findById(req.params.id);
     if (!payment) return res.status(404).json({ success: false, message: "Payment not found" });
@@ -146,7 +147,7 @@ const updateStatus = async (req, res) => {
     res.status(500).json({ success: false, message: err.message });
   }
 };
-router.put("/:id/status", updateStatus);
-router.patch("/:id/status", updateStatus);
+router.put("/:id/status", ...adminOnly, updateStatus);
+router.patch("/:id/status", ...adminOnly, updateStatus);
 
 module.exports = router;

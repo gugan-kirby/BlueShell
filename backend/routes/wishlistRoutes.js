@@ -1,13 +1,14 @@
-const express  = require("express");
-const Wishlist = require("../models/Wishlist");
-const Product  = require("../models/Product");
+const express       = require("express");
+const Wishlist      = require("../models/Wishlist");
+const Product       = require("../models/Product");
+const { adminOnly } = require("../middleware/auth");
 
 const router = express.Router();
 
 /* ══════════════════════════════════════════════════════════
    GET /api/wishlist — all wishlists (admin dashboard)
 ══════════════════════════════════════════════════════════ */
-router.get("/all", async (req, res) => {
+router.get("/all", ...adminOnly, async (req, res) => {
   try {
     const wishlists = await Wishlist.find().populate("products", "name image price category");
     res.json({ success: true, message: "All wishlists", data: wishlists });

@@ -13,6 +13,7 @@ const categoryRoutes = require("./routes/categoryRoutes");
 const settingsRoutes = require("./routes/settingsRoutes");
 const customerRoutes = require("./routes/customerRoutes");
 const adminRoutes    = require("./routes/adminRoutes");
+const { adminOnly }  = require("./middleware/auth");
 
 const app = express();
 const FRONTEND_DIR = path.join(__dirname, "..", "frontend");
@@ -35,8 +36,8 @@ app.use("/api/payments",   paymentRoutes);
 app.use("/api/banners",    bannerRoutes);
 app.use("/api/categories", categoryRoutes);
 app.use("/api/settings",   settingsRoutes);
-app.use("/api/customers",  customerRoutes);
-app.use("/api/admin",      adminRoutes);
+app.use("/api/customers",  ...adminOnly, customerRoutes);
+app.use("/api/admin",      ...adminOnly, adminRoutes);
 
 /* ── Health check ── */
 const health = (req, res) => {

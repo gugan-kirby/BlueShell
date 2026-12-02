@@ -1,12 +1,13 @@
-const express = require("express");
-const Banner  = require("../models/Banner");
+const express       = require("express");
+const Banner        = require("../models/Banner");
+const { adminOnly } = require("../middleware/auth");
 
 const router = express.Router();
 
 /* ══════════════════════════════════════════════════════════
    GET /api/banners/all — every banner incl. disabled (admin)
 ══════════════════════════════════════════════════════════ */
-router.get("/all", async (req, res) => {
+router.get("/all", ...adminOnly, async (req, res) => {
   try {
     const banners = await Banner.find().sort({ displayOrder: 1, createdAt: -1 });
     res.json({ success: true, message: "All banners", data: banners });
@@ -44,7 +45,7 @@ router.get("/:id", async (req, res) => {
 /* ══════════════════════════════════════════════════════════
    POST /api/banners — create
 ══════════════════════════════════════════════════════════ */
-router.post("/", async (req, res) => {
+router.post("/", ...adminOnly, async (req, res) => {
   try {
     const { title, image } = req.body;
     if (!title || !image) {
@@ -69,13 +70,13 @@ const updateBanner = async (req, res) => {
     res.status(400).json({ success: false, message: err.message });
   }
 };
-router.put("/:id", updateBanner);
-router.patch("/:id", updateBanner);
+router.put("/:id", ...adminOnly, updateBanner);
+router.patch("/:id", ...adminOnly, updateBanner);
 
 /* ══════════════════════════════════════════════════════════
    DELETE /api/banners/:id
 ══════════════════════════════════════════════════════════ */
-router.delete("/:id", async (req, res) => {
+router.delete("/:id", ...adminOnly, async (req, res) => {
   try {
     const banner = await Banner.findByIdAndDelete(req.params.id);
     if (!banner) return res.status(404).json({ success: false, message: "Banner not found" });

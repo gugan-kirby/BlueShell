@@ -1,8 +1,9 @@
-const express  = require("express");
-const Order    = require("../models/Order");
-const Cart     = require("../models/Cart");
-const Product  = require("../models/Product");
-const Payment  = require("../models/Payment");
+const express       = require("express");
+const Order         = require("../models/Order");
+const Cart          = require("../models/Cart");
+const Product       = require("../models/Product");
+const Payment       = require("../models/Payment");
+const { adminOnly } = require("../middleware/auth");
 
 const router = express.Router();
 
@@ -96,7 +97,7 @@ router.get("/user/:userId", async (req, res) => {
 /* ══════════════════════════════════════════════════════════
    GET /api/orders — ALL orders (admin dashboard)
 ══════════════════════════════════════════════════════════ */
-router.get("/", async (req, res) => {
+router.get("/", ...adminOnly, async (req, res) => {
   try {
     const orders = await Order.find().populate("user", "name email").sort({ createdAt: -1 });
     res.json({ success: true, message: "Orders loaded", data: orders });
@@ -148,8 +149,8 @@ const updateStatus = async (req, res) => {
     res.status(500).json({ success: false, message: err.message });
   }
 };
-router.put("/:id/status", updateStatus);
-router.patch("/:id/status", updateStatus);
+router.put("/:id/status", ...adminOnly, updateStatus);
+router.patch("/:id/status", ...adminOnly, updateStatus);
 
 /* ══════════════════════════════════════════════════════════
    PUT & PATCH /api/orders/:id/cancel — cancel an order
@@ -177,7 +178,7 @@ router.patch("/:id/cancel", cancelOrder);
 /* ══════════════════════════════════════════════════════════
    DELETE /api/orders/:id — delete order permanently (admin)
 ══════════════════════════════════════════════════════════ */
-router.delete("/:id", async (req, res) => {
+router.delete("/:id", ...adminOnly, async (req, res) => {
   try {
     const order = await Order.findByIdAndDelete(req.params.id);
     if (!order) return res.status(404).json({ success: false, message: "Order not found" });

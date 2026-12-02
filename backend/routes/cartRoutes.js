@@ -1,6 +1,7 @@
-const express  = require("express");
-const Cart     = require("../models/Cart");
-const Product  = require("../models/Product");
+const express       = require("express");
+const Cart          = require("../models/Cart");
+const Product       = require("../models/Product");
+const { adminOnly } = require("../middleware/auth");
 
 const router  = express.Router();
 const COUPONS = { BLUESHELL10: 0.10, WELCOME20: 0.20, SAVE500: 500 };
@@ -23,7 +24,7 @@ function computeTotals(cart) {
 /* ══════════════════════════════════════════════════════════
    GET /api/cart — all carts (admin dashboard)
 ══════════════════════════════════════════════════════════ */
-router.get("/", async (req, res) => {
+router.get("/", ...adminOnly, async (req, res) => {
   try {
     const carts = await Cart.find().populate("items.product", "name image price stock category");
     res.json({ success: true, message: "All carts", data: carts });

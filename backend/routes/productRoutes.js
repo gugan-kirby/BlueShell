@@ -1,5 +1,6 @@
-const express = require("express");
-const Product = require("../models/Product");
+const express       = require("express");
+const Product       = require("../models/Product");
+const { adminOnly } = require("../middleware/auth");
 
 const router = express.Router();
 
@@ -137,7 +138,7 @@ router.get("/:id", async (req, res) => {
 /* ══════════════════════════════════════════════════════════
    POST /api/products — create
 ══════════════════════════════════════════════════════════ */
-router.post("/", async (req, res) => {
+router.post("/", ...adminOnly, async (req, res) => {
   try {
     const { name, category, price, image } = req.body;
     if (!name || !category || price === undefined || !image) {
@@ -162,13 +163,13 @@ const updateProduct = async (req, res) => {
     res.status(400).json({ success: false, message: err.message });
   }
 };
-router.put("/:id", updateProduct);
-router.patch("/:id", updateProduct);
+router.put("/:id", ...adminOnly, updateProduct);
+router.patch("/:id", ...adminOnly, updateProduct);
 
 /* ══════════════════════════════════════════════════════════
    DELETE /api/products/:id
 ══════════════════════════════════════════════════════════ */
-router.delete("/:id", async (req, res) => {
+router.delete("/:id", ...adminOnly, async (req, res) => {
   try {
     const product = await Product.findByIdAndDelete(req.params.id);
     if (!product) return res.status(404).json({ success: false, message: "Product not found" });

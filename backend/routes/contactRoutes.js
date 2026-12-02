@@ -1,5 +1,6 @@
-const express  = require("express");
-const Contact  = require("../models/Contact");
+const express       = require("express");
+const Contact       = require("../models/Contact");
+const { adminOnly } = require("../middleware/auth");
 
 const router = express.Router();
 
@@ -20,7 +21,7 @@ router.post("/", async (req, res) => {
 });
 
 /* GET /api/contact/all — all messages (admin dashboard) */
-router.get("/all", async (req, res) => {
+router.get("/all", ...adminOnly, async (req, res) => {
   try {
     const contacts = await Contact.find().sort({ createdAt: -1 });
     res.json({ success: true, message: "Messages loaded", data: contacts });
