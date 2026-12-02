@@ -1,6 +1,6 @@
 const config = require("../config/env");
 
-const KEYS = ["PORT", "MONGO_URI", "JWT_SECRET"];
+const KEYS = ["PORT", "MONGO_URI", "JWT_SECRET", "JWT_EXPIRES_IN"];
 let saved;
 beforeEach(() => { saved = Object.fromEntries(KEYS.map((k) => [k, process.env[k]])); });
 afterEach(() => {
@@ -34,4 +34,16 @@ test("tests run against the in-memory database, never backend/.env", () => {
   expect(process.env.NODE_ENV).toBe("test");
   expect(process.env.MONGO_URI).toMatch(/^mongodb:\/\/127\.0\.0\.1:\d+\//);
   expect(process.env.MONGO_URI).not.toContain("127.0.0.1:1/");
+});
+
+test("JWT_EXPIRES_IN digits are treated as seconds", () => {
+  process.env.JWT_EXPIRES_IN = "3600";
+  expect(config.jwtExpiresIn).toBe(3600);
+});
+
+test("JWT_EXPIRES_IN defaults to 7d and rejects garbage", () => {
+  delete process.env.JWT_EXPIRES_IN;
+  expect(config.jwtExpiresIn).toBe("7d");
+  process.env.JWT_EXPIRES_IN = "abc";
+  expect(() => config.jwtExpiresIn).toThrow(/timespan/);
 });

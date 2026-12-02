@@ -25,11 +25,18 @@ const config = {
     }
     return secret;
   },
-  get jwtExpiresIn() { return process.env.JWT_EXPIRES_IN || "7d"; },
+  get jwtExpiresIn() {
+    const value = process.env.JWT_EXPIRES_IN || "7d";
+    if (/^\d+$/.test(value)) return Number(value); /* plain digits = seconds */
+    if (!/^\d+\s*[smhdwy]$/i.test(value)) {
+      throw new Error("JWT_EXPIRES_IN must be a number of seconds or a timespan like 7d");
+    }
+    return value;
+  },
 
   /* Read every required value once so startup fails fast */
   validate() {
-    return Boolean(config.mongoUri && config.jwtSecret);
+    return Boolean(config.mongoUri && config.jwtSecret && config.jwtExpiresIn);
   },
 };
 

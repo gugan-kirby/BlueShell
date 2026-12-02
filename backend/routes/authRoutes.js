@@ -1,5 +1,6 @@
-const express = require("express");
-const User    = require("../models/User");
+const express         = require("express");
+const User            = require("../models/User");
+const { signToken }   = require("../utils/token");
 
 const router = express.Router();
 
@@ -28,6 +29,7 @@ router.post("/register", async (req, res) => {
     res.status(201).json({
       success: true,
       message: "Registration successful",
+      token:   signToken(user),
       user:    user.toSafeJSON(),
     });
   } catch (err) {
@@ -54,6 +56,7 @@ router.post("/login", async (req, res) => {
     res.json({
       success: true,
       message: "Login successful",
+      token:   signToken(user),
       user: {
         _id:   user._id,
         name:  user.name,
