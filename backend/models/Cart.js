@@ -1,0 +1,30 @@
+const mongoose = require("mongoose");
+
+const cartItemSchema = new mongoose.Schema({
+  product:  { type: mongoose.Schema.Types.ObjectId, ref: "Product", required: true },
+  quantity: { type: Number, required: true, min: 1, default: 1 },
+  price:    { type: Number, required: true },
+});
+
+const cartSchema = new mongoose.Schema(
+  {
+    /* Simple string identifier — works for logged-in users and guests */
+    user:           { type: String, required: true, unique: true },
+    items:          [cartItemSchema],
+    coupon:         { type: String, default: null },
+    discountAmount: { type: Number, default: 0 },
+  },
+  { timestamps: true }
+);
+
+cartSchema.virtual("subtotal").get(function () {
+  return this.items.reduce((sum, item) => sum + item.price * item.quantity, 0);
+});
+
+cartSchema.virtual("total").get(function () {
+  return Math.max(0, this.subtotal - this.discountAmount);
+});
+
+cartSchema.set("toJSON", { virtuals: true });
+
+module.exports = mongoose.model("Cart", cartSchema);
