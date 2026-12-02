@@ -1,0 +1,1038 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Admin Dashboard — BlueShell</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = {
+    theme: {
+      extend: {
+        colors: {
+          brand: { 50:"#EEF2FF",100:"#DCE5FF",400:"#5B7CFA",500:"#2952E3",600:"#2545C7",700:"#1B3BB8" }
+        },
+        fontFamily: { display: ["Sora","sans-serif"], sans: ["Inter","sans-serif"] }
+      }
+    }
+  }
+</script>
+<style>
+  .sidebar-link.active { background:#EEF2FF; color:#2545C7; font-weight:600; }
+  .fade-in { animation: fadeIn .25s ease; }
+  @keyframes fadeIn { from { opacity:0; transform:translateY(6px);} to { opacity:1; transform:none;} }
+  .skeleton { background:linear-gradient(90deg,#e2e8f0 25%,#f1f5f9 50%,#e2e8f0 75%); background-size:200% 100%; animation:shimmer 1.4s infinite; }
+  @keyframes shimmer { 0%{background-position:200% 0;} 100%{background-position:-200% 0;} }
+  .line-clamp-2 { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+</style>
+</head>
+<body class="bg-[#F5F7FB] text-slate-900 antialiased">
+
+<!-- Toast container -->
+<div id="toast-container" class="fixed top-20 right-6 z-[110] flex flex-col gap-2 items-end"></div>
+
+<!-- ═══════════ SIDEBAR ═══════════ -->
+<aside id="sidebar" class="fixed inset-y-0 left-0 z-50 w-64 bg-white border-r border-slate-200 flex flex-col -translate-x-full lg:translate-x-0 transition-transform duration-300">
+  <!-- Logo -->
+  <div class="flex items-center gap-2 px-5 h-16 border-b border-slate-100 shrink-0">
+    <svg width="32" height="32" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M50 10 C30 10 15 25 15 45 C15 55 20 63 28 68 L22 85 L35 78 C40 81 45 83 50 83 C55 83 60 81 65 78 L78 85 L72 68 C80 63 85 55 85 45 C85 25 70 10 50 10Z" fill="#1a6fb5" opacity="0.15"/>
+      <rect x="42" y="44" width="32" height="22" rx="3" fill="#29B6F6" stroke="#0288D1" stroke-width="1.5"/>
+      <line x1="53" y1="44" x2="53" y2="66" stroke="white" stroke-width="1.2" opacity="0.8"/>
+      <line x1="63" y1="44" x2="63" y2="66" stroke="white" stroke-width="1.2" opacity="0.8"/>
+      <line x1="42" y1="53" x2="74" y2="53" stroke="white" stroke-width="1.2" opacity="0.8"/>
+      <path d="M38 48 L34 38 L28 38" stroke="#0288D1" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+      <circle cx="50" cy="72" r="4" fill="#0288D1"/><circle cx="66" cy="72" r="4" fill="#0288D1"/>
+    </svg>
+    <span class="font-display font-extrabold tracking-tight">Blue<span class="text-brand-500">Shell</span></span>
+    <button id="sidebar-close" class="lg:hidden ml-auto p-1.5 rounded-lg hover:bg-slate-100">✕</button>
+  </div>
+
+  <!-- Nav links -->
+  <nav id="sidebar-nav" class="flex-1 overflow-y-auto px-3 py-4 space-y-1 text-sm font-medium text-slate-600"></nav>
+
+  <!-- Dynamic username block -->
+  <div class="border-t border-slate-100 p-4 shrink-0">
+    <div class="flex items-center gap-3">
+      <div id="admin-avatar" class="w-10 h-10 rounded-full bg-brand-100 text-brand-700 font-bold flex items-center justify-center shrink-0">BS</div>
+      <div class="min-w-0 flex-1">
+        <p id="admin-username" class="font-semibold text-sm text-slate-900 truncate">Guest User</p>
+        <p id="admin-userrole"   class="text-xs text-slate-400">—</p>
+      </div>
+    </div>
+    <button id="logout-btn" class="mt-3 w-full flex items-center justify-center gap-2 bg-red-50 hover:bg-red-100 text-red-600 font-semibold text-sm py-2.5 rounded-xl transition">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>
+      Logout
+    </button>
+  </div>
+</aside>
+<div id="sidebar-overlay" class="hidden fixed inset-0 z-40 bg-black/40 lg:hidden"></div>
+
+<!-- ═══════════ MAIN ═══════════ -->
+<div class="lg:pl-64 min-h-screen flex flex-col">
+
+  <!-- Top navbar -->
+  <header class="sticky top-0 z-30 bg-white/90 backdrop-blur border-b border-slate-200 h-16 flex items-center gap-4 px-4 sm:px-6">
+    <button id="sidebar-open" class="lg:hidden p-2 rounded-lg hover:bg-slate-100">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+    </button>
+    <h1 id="topbar-title" class="font-display font-bold text-lg">Dashboard</h1>
+    <div class="ml-auto flex items-center gap-3">
+      <a href="index.html" target="_blank" class="hidden sm:flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-brand-600 px-3 py-2 rounded-lg hover:bg-slate-100 transition">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><path d="M15 3h6v6"/><path d="m10 14 11-11"/></svg>
+        View Store
+      </a>
+      <span class="hidden md:inline-block text-xs font-bold uppercase tracking-widest bg-brand-600 text-white px-3 py-1.5 rounded-full">Super Admin</span>
+    </div>
+  </header>
+
+  <main class="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1440px] w-full mx-auto">
+
+    <!-- ═════ DASHBOARD ═════ -->
+    <section data-view="dashboard" class="hidden fade-in">
+      <div id="stats-grid" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-8"></div>
+
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+          <h2 class="font-display font-bold">Recent Orders</h2>
+          <button data-goto="orders" class="text-sm font-semibold text-brand-600 hover:underline">View all →</button>
+        </div>
+        <div id="recent-orders" class="divide-y divide-slate-100"></div>
+      </div>
+    </section>
+
+    <!-- ═════ PRODUCTS ═════ -->
+    <section data-view="products" class="hidden fade-in">
+      <div class="flex flex-wrap items-center gap-3 mb-5">
+        <input id="prod-search" placeholder="Search products…" class="flex-1 min-w-[200px] px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-brand-400 bg-white"/>
+        <select id="prod-filter-cat" class="px-3 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:border-brand-400"></select>
+        <select id="prod-sort" class="px-3 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:border-brand-400">
+          <option value="newest">Newest</option><option value="name">Name A–Z</option>
+          <option value="price-low">Price ↑</option><option value="price-high">Price ↓</option>
+          <option value="rating">Top Rated</option>
+        </select>
+        <button id="add-product-btn" class="bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold px-5 py-2.5 rounded-xl transition ml-auto">+ Add Product</button>
+      </div>
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-x-auto">
+        <table class="w-full text-sm">
+          <thead class="bg-slate-50 text-slate-500 text-left">
+            <tr><th class="px-5 py-3 font-semibold">Product</th><th class="px-4 py-3 font-semibold">Category</th><th class="px-4 py-3 font-semibold">Brand</th><th class="px-4 py-3 font-semibold">Price</th><th class="px-4 py-3 font-semibold">Stock</th><th class="px-4 py-3 font-semibold">Status</th><th class="px-4 py-3 font-semibold text-right">Actions</th></tr>
+          </thead>
+          <tbody id="products-tbody" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+      <div id="products-pagination" class="flex items-center justify-center gap-2 mt-5"></div>
+    </section>
+
+    <!-- ═════ ORDERS ═════ -->
+    <section data-view="orders" class="hidden fade-in">
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-x-auto">
+        <table class="w-full text-sm">
+          <thead class="bg-slate-50 text-slate-500 text-left">
+            <tr><th class="px-5 py-3 font-semibold">Order ID</th><th class="px-4 py-3 font-semibold">Customer</th><th class="px-4 py-3 font-semibold">Items</th><th class="px-4 py-3 font-semibold">Total</th><th class="px-4 py-3 font-semibold">Payment</th><th class="px-4 py-3 font-semibold">Status</th><th class="px-4 py-3 font-semibold text-right">Actions</th></tr>
+          </thead>
+          <tbody id="orders-tbody" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ═════ CUSTOMERS ═════ -->
+    <section data-view="customers" class="hidden fade-in">
+      <div class="flex flex-wrap items-center gap-3 mb-5">
+        <input id="cust-search" placeholder="Search customers…" class="flex-1 min-w-[220px] px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-brand-400 bg-white"/>
+      </div>
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-x-auto">
+        <table class="w-full text-sm">
+          <thead class="bg-slate-50 text-slate-500 text-left">
+            <tr><th class="px-5 py-3 font-semibold">Customer</th><th class="px-4 py-3 font-semibold">Role</th><th class="px-4 py-3 font-semibold">Orders</th><th class="px-4 py-3 font-semibold">Spent</th><th class="px-4 py-3 font-semibold">Joined</th><th class="px-4 py-3 font-semibold text-right">Actions</th></tr>
+          </thead>
+          <tbody id="customers-tbody" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ═════ CATEGORIES ═════ -->
+    <section data-view="categories" class="hidden fade-in">
+      <div class="flex justify-end mb-5">
+        <button id="add-category-btn" class="bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold px-5 py-2.5 rounded-xl transition">+ Add Category</button>
+      </div>
+      <div id="categories-grid" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4"></div>
+    </section>
+
+    <!-- ═════ BANNERS ═════ -->
+    <section data-view="banners" class="hidden fade-in">
+      <div class="flex justify-end mb-5">
+        <button id="add-banner-btn" class="bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold px-5 py-2.5 rounded-xl transition">+ Add Banner</button>
+      </div>
+      <div id="banners-grid" class="grid grid-cols-1 lg:grid-cols-2 gap-5"></div>
+    </section>
+
+    <!-- ═════ CARTS ═════ -->
+    <section data-view="cart" class="hidden fade-in">
+      <div id="carts-grid" class="space-y-4"></div>
+    </section>
+
+    <!-- ═════ WISHLISTS ═════ -->
+    <section data-view="wishlist" class="hidden fade-in">
+      <div id="wishlists-grid" class="space-y-4"></div>
+    </section>
+
+    <!-- ═════ PAYMENTS ═════ -->
+    <section data-view="payments" class="hidden fade-in">
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-x-auto">
+        <table class="w-full text-sm">
+          <thead class="bg-slate-50 text-slate-500 text-left">
+            <tr><th class="px-5 py-3 font-semibold">Transaction</th><th class="px-4 py-3 font-semibold">Customer</th><th class="px-4 py-3 font-semibold">Method</th><th class="px-4 py-3 font-semibold">Amount</th><th class="px-4 py-3 font-semibold">Date</th><th class="px-4 py-3 font-semibold">Status</th><th class="px-4 py-3 font-semibold text-right">Actions</th></tr>
+          </thead>
+          <tbody id="payments-tbody" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ═════ SETTINGS ═════ -->
+    <section data-view="settings" class="hidden fade-in">
+      <div class="max-w-2xl bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-8">
+        <h2 class="font-display font-bold text-lg mb-6">Store Settings</h2>
+        <form id="settings-form" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <label class="text-sm font-medium text-slate-700">Store Name
+            <input name="storeName" class="mt-1 w-full px-3 py-2.5 rounded-lg border border-slate-200 text-sm focus:outline-none focus:border-brand-400"/></label>
+          <label class="text-sm font-medium text-slate-700">Tagline
+            <input name="tagline" class="mt-1 w-full px-3 py-2.5 rounded-lg border border-slate-200 text-sm focus:outline-none focus:border-brand-400"/></label>
+          <label class="text-sm font-medium text-slate-700">Support Email
+            <input name="supportEmail" type="email" class="mt-1 w-full px-3 py-2.5 rounded-lg border border-slate-200 text-sm focus:outline-none focus:border-brand-400"/></label>
+          <label class="text-sm font-medium text-slate-700">Support Phone
+            <input name="supportPhone" class="mt-1 w-full px-3 py-2.5 rounded-lg border border-slate-200 text-sm focus:outline-none focus:border-brand-400"/></label>
+          <label class="text-sm font-medium text-slate-700">Free Delivery Above (₹)
+            <input name="freeDeliveryAbove" type="number" min="0" class="mt-1 w-full px-3 py-2.5 rounded-lg border border-slate-200 text-sm focus:outline-none focus:border-brand-400"/></label>
+          <label class="text-sm font-medium text-slate-700">Delivery Fee (₹)
+            <input name="deliveryFee" type="number" min="0" class="mt-1 w-full px-3 py-2.5 rounded-lg border border-slate-200 text-sm focus:outline-none focus:border-brand-400"/></label>
+          <label class="text-sm font-medium text-slate-700 sm:col-span-2">Announcement Banner
+            <input name="announcement" class="mt-1 w-full px-3 py-2.5 rounded-lg border border-slate-200 text-sm focus:outline-none focus:border-brand-400"/></label>
+          <div class="sm:col-span-2 mt-2">
+            <button type="submit" class="bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm px-6 py-3 rounded-xl transition">Save Settings</button>
+            <span id="settings-message" class="ml-3 text-sm"></span>
+          </div>
+        </form>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<!-- ═══════════ GENERIC FORM MODAL ═══════════ -->
+<div id="admin-modal" class="hidden fixed inset-0 z-[90] bg-black/50 flex items-center justify-center p-4 overflow-y-auto">
+  <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl my-8">
+    <div class="flex items-center justify-between px-6 py-4 border-b border-slate-100">
+      <h3 id="modal-title" class="font-display font-bold"></h3>
+      <button onclick="closeModal()" class="p-2 rounded-lg hover:bg-slate-100">✕</button>
+    </div>
+    <div id="modal-body" class="p-6 max-h-[70vh] overflow-y-auto"></div>
+  </div>
+</div>
+
+<!-- ═══════════ CONFIRM DIALOG ═══════════ -->
+<div id="confirm-modal" class="hidden fixed inset-0 z-[100] bg-black/50 flex items-center justify-center p-4">
+  <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6 text-center">
+    <div class="w-12 h-12 rounded-full bg-red-100 text-red-600 flex items-center justify-center text-xl mx-auto mb-3">!</div>
+    <h3 id="confirm-title" class="font-display font-bold mb-1">Are you sure?</h3>
+    <p id="confirm-text" class="text-sm text-slate-500 mb-5"></p>
+    <div class="flex gap-3">
+      <button id="confirm-cancel" class="flex-1 border border-slate-300 font-semibold text-sm py-2.5 rounded-xl hover:bg-slate-50">Cancel</button>
+      <button id="confirm-ok" class="flex-1 bg-red-600 hover:bg-red-700 text-white font-semibold text-sm py-2.5 rounded-xl">Delete</button>
+    </div>
+  </div>
+</div>
+
+<script src="shared.js"></script>
+<script>
+/* =============================================================
+   admin-dashboard.js — BlueShell Super Admin panel
+   Login gate: client-side check of the stored user object.
+   No JWT anywhere — the login page simply validated credentials.
+============================================================= */
+const user = currentUser();
+
+/* ── Gate: must be logged in as admin ── */
+if (!user || user.role !== "admin") {
+  window.location.href = "account.html";
+}
+
+/* ── State ── */
+const state = {
+  products: [], productPage: 1, productPages: 1,
+  orders: [], customers: [], categories: [], banners: [],
+  carts: [], wishlists: [], payments: [], settings: {},
+};
+let editingId = null;
+
+/* ── Sidebar config ── */
+const NAV = [
+  { id:"dashboard", label:"Dashboard", icon:`<path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/>` },
+  { id:"products",  label:"Products",  icon:`<path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/>` },
+  { id:"orders",    label:"Orders",    icon:`<path d="M1 1h4l2.7 13.4a2 2 0 0 0 2 1.6h9.7a2 2 0 0 0 2-1.6L23 6H6"/>` },
+  { id:"customers", label:"Customers", icon:`<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>` },
+  { id:"categories",label:"Categories",icon:`<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/>` },
+  { id:"banners",   label:"Banners",   icon:`<rect x="3" y="3" width="18" height="18" rx="2"/><path d="m3 15 5-5 4 4 3-3 6 6"/>` },
+  { id:"cart",      label:"Cart",      icon:`<circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.7 13.4a2 2 0 0 0 2 1.6h9.7a2 2 0 0 0 2-1.6L23 6H6"/>` },
+  { id:"wishlist",  label:"Wishlist",  icon:`<path d="M12 21s-7.5-4.6-10-9.1C.6 8.3 2.4 4.5 6 4c2.1-.3 3.9.8 6 3.1C14.1 4.8 15.9 3.7 18 4c3.6.5 5.4 4.3 4 7.9C19.5 16.4 12 21 12 21z"/>` },
+  { id:"payments",  label:"Payments",  icon:`<rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/>` },
+  { id:"settings",  label:"Settings",  icon:`<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>` },
+];
+
+function renderSidebar() {
+  document.getElementById("sidebar-nav").innerHTML = NAV.map((n) => `
+    <button data-nav="${n.id}" class="sidebar-link w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl hover:bg-slate-50 hover:text-brand-600 transition text-left">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${n.icon}</svg>
+      ${n.label}
+    </button>`).join("");
+}
+
+/* ── Dynamic username (DOM manipulation — never hardcoded) ── */
+function renderAdminUser() {
+  const u = currentUser();
+  const name = u ? u.name : "Guest User";
+  const role = u ? (u.role === "admin" ? "Administrator" : "Customer") : "Not signed in";
+  document.getElementById("admin-username").textContent = name;
+  document.getElementById("admin-userrole").textContent = role;
+  document.getElementById("admin-avatar").textContent =
+    (name || "BS").split(" ").map((n) => n[0]).join("").toUpperCase().slice(0, 2);
+}
+
+/* ── View switching ── */
+function showView(id) {
+  document.querySelectorAll("[data-view]").forEach((s) => s.classList.add("hidden"));
+  const view = document.querySelector(`[data-view="${id}"]`);
+  if (view) view.classList.remove("hidden");
+  document.querySelectorAll(".sidebar-link").forEach((l) => l.classList.toggle("active", l.dataset.nav === id));
+  const nav = NAV.find((n) => n.id === id);
+  document.getElementById("topbar-title").textContent = nav ? nav.label : "Dashboard";
+  closeSidebar();
+  window.scrollTo({ top: 0 });
+
+  ({ dashboard: loadDashboard, products: loadProducts, orders: loadOrders,
+     customers: loadCustomers, categories: loadCategories, banners: loadBanners,
+     cart: loadCarts, wishlist: loadWishlists, payments: loadPayments,
+     settings: loadSettings })[id]?.();
+}
+
+function openSidebar()  { document.getElementById("sidebar").classList.remove("-translate-x-full"); document.getElementById("sidebar-overlay").classList.remove("hidden"); }
+function closeSidebar() { if (window.innerWidth < 1024) { document.getElementById("sidebar").classList.add("-translate-x-full"); } document.getElementById("sidebar-overlay").classList.add("hidden"); }
+
+/* ── Helpers ── */
+function statusBadge(status) {
+  const map = {
+    Active:["bg-emerald-50","text-emerald-700"], Disabled:["bg-slate-100","text-slate-500"],
+    Pending:["bg-amber-50","text-amber-700"], Confirmed:["bg-blue-50","text-blue-700"],
+    Processing:["bg-indigo-50","text-indigo-700"], Shipped:["bg-purple-50","text-purple-700"],
+    "Out for Delivery":["bg-cyan-50","text-cyan-700"], Delivered:["bg-emerald-50","text-emerald-700"],
+    Cancelled:["bg-red-50","text-red-600"],
+    Success:["bg-emerald-50","text-emerald-700"], Failed:["bg-red-50","text-red-600"],
+    Refunded:["bg-orange-50","text-orange-700"],
+  };
+  const [bg, tx] = map[status] || ["bg-slate-100","text-slate-600"];
+  return `<span class="${bg} ${tx} text-xs font-semibold px-2.5 py-1 rounded-full whitespace-nowrap">${esc(status)}</span>`;
+}
+function fmtDate(d) { return d ? new Date(d).toLocaleDateString("en-IN", { day:"numeric", month:"short", year:"numeric" }) : "—"; }
+function skeletonRows(n, cols) { return `<tr>${`<td colspan="${cols}" class="px-5 py-3"><div class="skeleton h-5 rounded-lg"></div></td>`.repeat(1)}</tr>`.repeat(n); }
+function emptyRow(cols, msg) { return `<tr><td colspan="${cols}" class="px-5 py-14 text-center text-slate-400 text-sm">${msg}</td></tr>`; }
+
+/* ── Confirm dialog ── */
+let confirmAction = null;
+function askConfirm(title, text, action, okLabel = "Delete") {
+  document.getElementById("confirm-title").textContent = title;
+  document.getElementById("confirm-text").textContent  = text;
+  document.getElementById("confirm-ok").textContent    = okLabel;
+  confirmAction = action;
+  document.getElementById("confirm-modal").classList.remove("hidden");
+}
+document.getElementById("confirm-cancel").onclick = () => { confirmAction = null; document.getElementById("confirm-modal").classList.add("hidden"); };
+document.getElementById("confirm-ok").onclick = async () => {
+  document.getElementById("confirm-modal").classList.add("hidden");
+  if (confirmAction) await confirmAction();
+  confirmAction = null;
+};
+
+/* ── Modal ── */
+function openModal(title, bodyHTML) {
+  document.getElementById("modal-title").textContent = title;
+  document.getElementById("modal-body").innerHTML = bodyHTML;
+  document.getElementById("admin-modal").classList.remove("hidden");
+}
+function closeModal() { document.getElementById("admin-modal").classList.add("hidden"); }
+
+const fieldInput = (name, label, value = "", type = "text") => `
+  <label class="text-sm font-medium text-slate-700 block">${label}
+    <input name="${name}" type="${type}" value="${esc(value)}" class="mt-1 w-full px-3 py-2.5 rounded-lg border border-slate-200 text-sm focus:outline-none focus:border-brand-400"/></label>`;
+const fieldSelect = (name, label, options, value = "") => `
+  <label class="text-sm font-medium text-slate-700 block">${label}
+    <select name="${name}" class="mt-1 w-full px-3 py-2.5 rounded-lg border border-slate-200 text-sm bg-white focus:outline-none focus:border-brand-400">
+      ${options.map((o) => `<option ${String(o) === String(value) ? "selected" : ""}>${o}</option>`).join("")}
+    </select></label>`;
+const fieldTextarea = (name, label, value = "") => `
+  <label class="text-sm font-medium text-slate-700 block">${label}
+    <textarea name="${name}" rows="3" class="mt-1 w-full px-3 py-2.5 rounded-lg border border-slate-200 text-sm focus:outline-none focus:border-brand-400">${esc(value)}</textarea></label>`;
+const modalFooter = (btnLabel) => `
+  <div class="flex justify-end gap-3 mt-6 pt-4 border-t border-slate-100">
+    <button type="button" onclick="closeModal()" class="px-5 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold hover:bg-slate-50">Cancel</button>
+    <button type="submit" class="px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold">${btnLabel}</button>
+  </div>`;
+
+/* ════════════════ DASHBOARD ════════════════ */
+async function loadDashboard() {
+  const statsBox = document.getElementById("stats-grid");
+  statsBox.innerHTML = Array(8).fill(`<div class="bg-white rounded-2xl border border-slate-200 p-5"><div class="skeleton h-4 w-24 rounded mb-3"></div><div class="skeleton h-8 w-16 rounded"></div></div>`).join("");
+  document.getElementById("recent-orders").innerHTML = Array(4).fill(`<div class="px-6 py-4"><div class="skeleton h-5 rounded"></div></div>`).join("");
+
+  const res = await apiFetch("/admin/stats");
+  if (!res) return;
+  const s = res.stats;
+
+  const cards = [
+    ["Total Products",   s.totalProducts,   "#2952E3", `<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/>`],
+    ["Total Orders",     s.totalOrders,     "#7C3AED", `<path d="M1 1h4l2.7 13.4a2 2 0 0 0 2 1.6h9.7a2 2 0 0 0 2-1.6L23 6H6"/>`],
+    ["Total Customers",  s.totalCustomers,  "#0891B2", `<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/>`],
+    ["Total Revenue",    formatINR(s.totalRevenue), "#059669", `<line x1="19" y1="5" x2="5" y2="19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/>`],
+    ["Pending Orders",   s.pendingOrders,   "#D97706", `<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>`],
+    ["Completed Orders", s.completedOrders, "#16A34A", `<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>`],
+    ["Wishlist Items",   s.wishlistItems,   "#DB2777", `<path d="M12 21s-7.5-4.6-10-9.1C.6 8.3 2.4 4.5 6 4c2.1-.3 3.9.8 6 3.1C14.1 4.8 15.9 3.7 18 4c3.6.5 5.4 4.3 4 7.9C19.5 16.4 12 21 12 21z"/>`],
+    ["Cart Items",       s.cartItems,       "#EA580C", `<circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.7 13.4a2 2 0 0 0 2 1.6h9.7a2 2 0 0 0 2-1.6L23 6H6"/>`],
+  ];
+
+  statsBox.innerHTML = cards.map(([label, val, color, icon]) => `
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 flex items-start justify-between hover:shadow-md transition">
+      <div>
+        <p class="text-xs font-semibold uppercase tracking-wide text-slate-400">${label}</p>
+        <p class="font-display text-2xl font-bold mt-1.5">${val}</p>
+      </div>
+      <div class="w-11 h-11 rounded-xl flex items-center justify-center shrink-0" style="background:${color}15;color:${color}">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${icon}</svg>
+      </div>
+    </div>`).join("");
+
+  document.getElementById("recent-orders").innerHTML = res.recentOrders.length
+    ? res.recentOrders.map((o) => `
+      <div class="px-6 py-4 flex items-center gap-4 flex-wrap">
+        <div class="min-w-0 flex-1">
+          <p class="font-semibold text-sm truncate">${esc(o.shippingAddress?.name || o.user?.name || "Guest")} <span class="text-slate-400 font-normal">· ${o.orderItems.length} item(s)</span></p>
+          <p class="text-xs text-slate-400">#${String(o._id).slice(-8).toUpperCase()} · ${fmtDate(o.createdAt)}</p>
+        </div>
+        <span class="font-bold text-sm">${formatINR(o.totalPrice)}</span>
+        ${statusBadge(o.status)}
+      </div>`).join("")
+    : `<div class="px-6 py-12 text-center text-slate-400 text-sm">No orders yet.</div>`;
+}
+
+/* ════════════════ PRODUCTS ════════════════ */
+async function loadProducts() {
+  const tbody = document.getElementById("products-tbody");
+  tbody.innerHTML = skeletonRows(5);
+
+  /* Category filter options */
+  const catsRes = await apiFetch("/products/categories");
+  if (catsRes) {
+    const sel = document.getElementById("prod-filter-cat");
+    const cur = sel.value;
+    sel.innerHTML = `<option value="">All Categories</option>` + catsRes.map((c) => `<option value="${esc(c.name)}">${esc(c.name)}</option>`).join("");
+    sel.value = cur;
+  }
+
+  const params = new URLSearchParams({
+    status: "All",
+    limit: 10, page: state.productPage,
+    sort: document.getElementById("prod-sort").value,
+  });
+  const search = document.getElementById("prod-search").value.trim();
+  const cat    = document.getElementById("prod-filter-cat").value;
+  if (search) params.set("search", search);
+  if (cat)    params.set("category", cat);
+
+  const res = await apiFetch(`/products?${params}`);
+  if (!res) return;
+  state.products = res.products; state.productPage = res.page; state.productPages = res.totalPages;
+
+  tbody.innerHTML = res.products.length ? res.products.map((p) => `
+    <tr class="hover:bg-slate-50">
+      <td class="px-5 py-3">
+        <div class="flex items-center gap-3">
+          <img src="${productImage(p.image)}" class="w-11 h-11 rounded-lg object-cover bg-slate-100" alt=""/>
+          <div class="min-w-0"><p class="font-semibold truncate max-w-[220px]">${esc(p.name)}</p><p class="text-xs text-slate-400">${starString(p.rating)} (${p.reviews})</p></div>
+        </div>
+      </td>
+      <td class="px-4 py-3 text-slate-600">${esc(p.category)}</td>
+      <td class="px-4 py-3 text-slate-600">${esc(p.brand || "—")}</td>
+      <td class="px-4 py-3 font-semibold whitespace-nowrap">${formatINR(p.price)}</td>
+      <td class="px-4 py-3 ${p.stock <= 10 ? "text-red-600 font-semibold" : "text-slate-600"}">${p.stock}</td>
+      <td class="px-4 py-3">${statusBadge(p.status || "Active")}</td>
+      <td class="px-4 py-3">
+        <div class="flex justify-end gap-1.5">
+          <button data-edit-product="${p._id}" class="p-2 rounded-lg hover:bg-blue-50 text-blue-600" title="Edit"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg></button>
+          <button data-del-product="${p._id}" class="p-2 rounded-lg hover:bg-red-50 text-red-500" title="Delete"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>
+        </div>
+      </td>
+    </tr>`).join("")
+    : emptyRow(7, "No products found.");
+
+  renderProductPagination();
+}
+
+function renderProductPagination() {
+  const box = document.getElementById("products-pagination");
+  if (state.productPages <= 1) { box.innerHTML = ""; return; }
+  let html = "";
+  for (let i = 1; i <= state.productPages; i++) {
+    html += `<button data-prod-page="${i}" class="w-9 h-9 rounded-lg text-sm font-semibold transition ${i === state.productPage ? "bg-brand-600 text-white" : "bg-white border border-slate-200 hover:border-brand-400"}">${i}</button>`;
+  }
+  box.innerHTML = html;
+}
+
+function productForm(p = {}) {
+  return `
+  <form id="product-form" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+    ${fieldInput("name", "Product Name *", p.name)}
+    ${fieldInput("brand", "Brand", p.brand || "BlueShell")}
+    ${fieldTextarea("description", "Description", p.description)}
+    <div></div>
+    ${fieldInput("category", "Category *", p.category)}
+    ${fieldSelect("status", "Status", ["Active", "Disabled"], p.status || "Active")}
+    ${fieldInput("price", "Price (₹) *", p.price, "number")}
+    ${fieldInput("oldPrice", "Old Price (₹)", p.oldPrice, "number")}
+    ${fieldInput("discount", "Discount (%)", p.discount ?? 0, "number")}
+    ${fieldInput("stock", "Stock", p.stock ?? 100, "number")}
+    ${fieldInput("rating", "Rating (0–5)", p.rating ?? 0, "number")}
+    ${fieldInput("reviews", "Reviews Count", p.reviews ?? 0, "number")}
+    ${fieldInput("image", "Image URL *", p.image?.startsWith("http") ? p.image : "", "url")}
+    ${fieldInput("badge", "Badge (Best Seller / New…)", p.badge)}
+    <div class="sm:col-span-2">${modalFooter(editingId ? "Update Product" : "Create Product")}</div>
+  </form>`;
+}
+
+async function saveProduct(e) {
+  e.preventDefault();
+  const f = e.target;
+  const body = Object.fromEntries(new FormData(f).entries());
+  ["price","oldPrice","discount","stock","rating","reviews"].forEach((k) => { if (body[k] !== "") body[k] = Number(body[k]); else delete body[k]; });
+
+  const res = editingId
+    ? await apiFetch(`/products/${editingId}`, { method: "PUT", body: JSON.stringify(body) })
+    : await apiFetch("/products", { method: "POST", body: JSON.stringify(body) });
+  if (!res) return toast("Failed to save product", "error");
+  closeModal();
+  toast(res.message || "Saved");
+  loadProducts();
+}
+
+/* ════════════════ ORDERS ════════════════ */
+const ORDER_STATUSES = ["Pending", "Confirmed", "Processing", "Shipped", "Out for Delivery", "Delivered", "Cancelled"];
+
+async function loadOrders() {
+  const tbody = document.getElementById("orders-tbody");
+  tbody.innerHTML = skeletonRows(5);
+  const res = await apiFetch("/orders");
+  if (!res) return;
+  state.orders = res;
+
+  tbody.innerHTML = res.length ? res.map((o) => `
+    <tr class="hover:bg-slate-50">
+      <td class="px-5 py-3 font-mono text-xs">#${String(o._id).slice(-8).toUpperCase()}</td>
+      <td class="px-4 py-3"><p class="font-semibold">${esc(o.user?.name || "Unknown")}</p><p class="text-xs text-slate-400">${esc(o.user?.email || "")}</p></td>
+      <td class="px-4 py-3 text-slate-600">${o.orderItems.length} item(s)</td>
+      <td class="px-4 py-3 font-bold whitespace-nowrap">${formatINR(o.totalPrice)}</td>
+      <td class="px-4 py-3"><p class="text-xs">${esc(o.paymentMethod)}</p>${statusBadge(o.paymentStatus)}</td>
+      <td class="px-4 py-3">
+        <select data-order-status="${o._id}" class="text-xs font-semibold px-2 py-1.5 rounded-lg border border-slate-200 bg-white focus:outline-none focus:border-brand-400">
+          ${ORDER_STATUSES.map((s) => `<option ${s === o.status ? "selected" : ""}>${s}</option>`).join("")}
+        </select>
+      </td>
+      <td class="px-4 py-3">
+        <div class="flex justify-end gap-1.5">
+          <button data-view-order="${o._id}" class="p-2 rounded-lg hover:bg-blue-50 text-blue-600" title="Details"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
+          <button data-del-order="${o._id}" class="p-2 rounded-lg hover:bg-red-50 text-red-500" title="Delete"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg></button>
+        </div>
+      </td>
+    </tr>`).join("")
+    : emptyRow(7, "No orders yet.");
+}
+
+function orderDetailsModal(o) {
+  openModal(`Order #${String(o._id).slice(-8).toUpperCase()}`, `
+    <div class="space-y-5 text-sm">
+      <div class="grid grid-cols-2 gap-4">
+        <div><p class="text-xs text-slate-400 uppercase font-semibold">Customer</p><p class="font-semibold mt-0.5">${esc(o.user?.name || o.shippingAddress?.name)}</p><p class="text-slate-500">${esc(o.user?.email || "")}</p></div>
+        <div><p class="text-xs text-slate-400 uppercase font-semibold">Placed On</p><p class="font-semibold mt-0.5">${fmtDate(o.createdAt)}</p><p class="text-slate-500">${new Date(o.createdAt).toLocaleTimeString("en-IN")}</p></div>
+        <div><p class="text-xs text-slate-400 uppercase font-semibold">Payment</p><p class="mt-0.5">${esc(o.paymentMethod)} ${statusBadge(o.paymentStatus)}</p></div>
+        <div><p class="text-xs text-slate-400 uppercase font-semibold">Current Status</p><p class="mt-0.5">${statusBadge(o.status)}</p></div>
+      </div>
+      <div><p class="text-xs text-slate-400 uppercase font-semibold mb-1">Shipping Address</p>
+        <p class="text-slate-600 leading-relaxed">${esc(o.shippingAddress?.name)}, ${esc(o.shippingAddress?.street)}, ${esc(o.shippingAddress?.city)}, ${esc(o.shippingAddress?.state)} — ${esc(o.shippingAddress?.pincode)} · ${esc(o.shippingAddress?.phone)}</p></div>
+      <div>
+        <p class="text-xs text-slate-400 uppercase font-semibold mb-2">Items</p>
+        <div class="divide-y divide-slate-100 border border-slate-100 rounded-xl">
+          ${o.orderItems.map((i) => `
+            <div class="flex items-center gap-3 p-3">
+              <img src="${productImage(i.image)}" class="w-10 h-10 rounded-lg object-cover bg-slate-100" alt=""/>
+              <div class="flex-1 min-w-0"><p class="font-semibold truncate">${esc(i.name)}</p><p class="text-xs text-slate-400">Qty × ${i.quantity} @ ${formatINR(i.price)}</p></div>
+              <span class="font-semibold">${formatINR(i.price * i.quantity)}</span>
+            </div>`).join("")}
+        </div>
+      </div>
+      <div class="bg-slate-50 rounded-xl p-4 space-y-1.5">
+        <div class="flex justify-between"><span class="text-slate-500">Subtotal</span><span>${formatINR(o.itemsPrice)}</span></div>
+        ${o.discountAmount ? `<div class="flex justify-between text-emerald-600"><span>Discount${o.coupon ? ` (${esc(o.coupon)})` : ""}</span><span>-${formatINR(o.discountAmount)}</span></div>` : ""}
+        <div class="flex justify-between"><span class="text-slate-500">Delivery</span><span>${o.deliveryFee ? formatINR(o.deliveryFee) : "FREE"}</span></div>
+        <div class="flex justify-between font-bold text-base pt-1.5 border-t border-slate-200"><span>Total</span><span>${formatINR(o.totalPrice)}</span></div>
+      </div>
+    </div>`);
+}
+
+/* ════════════════ CUSTOMERS ════════════════ */
+async function loadCustomers() {
+  const tbody = document.getElementById("customers-tbody");
+  tbody.innerHTML = skeletonRows(4);
+  const search = document.getElementById("cust-search").value.trim();
+  const res = await apiFetch(`/customers${search ? `?search=${encodeURIComponent(search)}` : ""}`);
+  if (!res) return;
+  state.customers = res;
+
+  tbody.innerHTML = res.length ? res.map((c) => `
+    <tr class="hover:bg-slate-50">
+      <td class="px-5 py-3">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-full bg-brand-100 text-brand-700 font-bold text-xs flex items-center justify-center">${esc((c.name||"?").split(" ").map(n=>n[0]).join("").slice(0,2).toUpperCase())}</div>
+          <div><p class="font-semibold">${esc(c.name)}</p><p class="text-xs text-slate-400">${esc(c.email)}</p></div>
+        </div>
+      </td>
+      <td class="px-4 py-3">${c.role === "admin" ? `<span class="bg-brand-100 text-brand-700 text-xs font-semibold px-2.5 py-1 rounded-full">admin</span>` : `<span class="bg-slate-100 text-slate-600 text-xs font-semibold px-2.5 py-1 rounded-full">user</span>`}</td>
+      <td class="px-4 py-3 text-slate-600">${c.orderCount ?? 0}</td>
+      <td class="px-4 py-3 font-semibold">${formatINR(c.totalSpent || 0)}</td>
+      <td class="px-4 py-3 text-slate-500 text-xs">${fmtDate(c.createdAt)}</td>
+      <td class="px-4 py-3">
+        <div class="flex justify-end gap-1.5">
+          <button data-view-customer="${c._id}" class="p-2 rounded-lg hover:bg-blue-50 text-blue-600" title="Details"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg></button>
+          <button data-del-customer="${c._id}" class="p-2 rounded-lg hover:bg-red-50 text-red-500" title="Delete"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg></button>
+        </div>
+      </td>
+    </tr>`).join("")
+    : emptyRow(6, "No customers found.");
+}
+
+/* ════════════════ CATEGORIES ════════════════ */
+async function loadCategories() {
+  const grid = document.getElementById("categories-grid");
+  grid.innerHTML = Array(3).fill(`<div class="bg-white rounded-2xl border border-slate-200 p-5"><div class="skeleton h-24 rounded-xl mb-3"></div><div class="skeleton h-5 w-32 rounded"></div></div>`).join("");
+  const res = await apiFetch("/categories/all");
+  if (!res) return;
+  state.categories = res;
+
+  grid.innerHTML = res.length ? res.map((c) => `
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden hover:shadow-md transition">
+      <div class="h-32 bg-slate-100 overflow-hidden"><img src="${c.image || ""}" class="w-full h-full object-cover" alt="" onerror="this.style.display='none'"/></div>
+      <div class="p-4">
+        <div class="flex items-center justify-between gap-2">
+          <h3 class="font-bold">${esc(c.name)}</h3>
+          ${statusBadge(c.status)}
+        </div>
+        <p class="text-xs text-slate-400 mt-1 line-clamp-2">${esc(c.description || "")}</p>
+        <div class="flex gap-2 mt-3">
+          <button data-toggle-category="${c._id}" class="flex-1 text-xs font-semibold py-2 rounded-lg border ${c.status === "Active" ? "border-amber-200 text-amber-600 hover:bg-amber-50" : "border-emerald-200 text-emerald-600 hover:bg-emerald-50"}">${c.status === "Active" ? "Disable" : "Enable"}</button>
+          <button data-edit-category="${c._id}" class="flex-1 text-xs font-semibold py-2 rounded-lg border border-blue-200 text-blue-600 hover:bg-blue-50">Edit</button>
+          <button data-del-category="${c._id}" class="flex-1 text-xs font-semibold py-2 rounded-lg border border-red-200 text-red-500 hover:bg-red-50">Delete</button>
+        </div>
+      </div>
+    </div>`).join("")
+    : `<div class="col-span-full text-center text-slate-400 text-sm py-16">No categories yet.</div>`;
+}
+
+function categoryForm(c = {}) {
+  return `
+  <form id="category-form" class="space-y-4">
+    ${fieldInput("name", "Category Name *", c.name)}
+    ${fieldTextarea("description", "Description", c.description)}
+    ${fieldInput("image", "Image URL", c.image, "url")}
+    ${fieldInput("displayOrder", "Display Order", c.displayOrder ?? 0, "number")}
+    ${fieldSelect("status", "Status", ["Active", "Disabled"], c.status || "Active")}
+    ${modalFooter(editingId ? "Update Category" : "Create Category")}
+  </form>`;
+}
+
+/* ════════════════ BANNERS ════════════════ */
+async function loadBanners() {
+  const grid = document.getElementById("banners-grid");
+  grid.innerHTML = Array(2).fill(`<div class="bg-white rounded-2xl border border-slate-200 p-4"><div class="skeleton h-40 rounded-xl"></div></div>`).join("");
+  const res = await apiFetch("/banners/all");
+  if (!res) return;
+  state.banners = res;
+
+  grid.innerHTML = res.length ? res.map((b) => `
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden hover:shadow-md transition">
+      <div class="relative h-44 bg-slate-900">
+        <img src="${b.image}" class="absolute inset-0 w-full h-full object-cover opacity-80" alt=""/>
+        <div class="absolute inset-0 bg-gradient-to-r from-slate-900/80 to-transparent"></div>
+        <div class="absolute inset-0 flex flex-col justify-center px-6">
+          <p class="text-[10px] font-bold uppercase tracking-widest text-brand-300">${esc(b.subtitle || "")}</p>
+          <h3 class="font-display font-extrabold text-white text-xl">${esc(b.title)}</h3>
+        </div>
+        <div class="absolute top-3 right-3 flex items-center gap-2">
+          <span class="text-[10px] font-bold bg-black/50 text-white px-2 py-1 rounded-full">Order ${b.displayOrder}</span>
+          ${statusBadge(b.status)}
+        </div>
+      </div>
+      <div class="p-4">
+        <p class="text-xs text-slate-500 line-clamp-2">${esc(b.description || "")}</p>
+        <p class="text-[11px] text-slate-400 mt-1">Button: "${esc(b.buttonText)}" → ${esc(b.buttonUrl)}</p>
+        <div class="flex gap-2 mt-3">
+          <button data-toggle-banner="${b._id}" class="flex-1 text-xs font-semibold py-2 rounded-lg border ${b.status === "Active" ? "border-amber-200 text-amber-600 hover:bg-amber-50" : "border-emerald-200 text-emerald-600 hover:bg-emerald-50"}">${b.status === "Active" ? "Disable" : "Enable"}</button>
+          <button data-edit-banner="${b._id}" class="flex-1 text-xs font-semibold py-2 rounded-lg border border-blue-200 text-blue-600 hover:bg-blue-50">Edit</button>
+          <button data-del-banner="${b._id}" class="flex-1 text-xs font-semibold py-2 rounded-lg border border-red-200 text-red-500 hover:bg-red-50">Delete</button>
+        </div>
+      </div>
+    </div>`).join("")
+    : `<div class="col-span-full text-center text-slate-400 text-sm py-16">No banners yet.</div>`;
+}
+
+function bannerForm(b = {}) {
+  return `
+  <form id="banner-form" class="space-y-4">
+    ${fieldInput("title", "Banner Title *", b.title)}
+    ${fieldInput("subtitle", "Subtitle", b.subtitle)}
+    ${fieldTextarea("description", "Description", b.description)}
+    ${fieldInput("image", "Banner Image URL *", b.image, "url")}
+    <div class="grid grid-cols-2 gap-4">
+      ${fieldInput("buttonText", "Button Text", b.buttonText || "Shop Now")}
+      ${fieldInput("buttonUrl", "Button URL", b.buttonUrl || "shop.html")}
+    </div>
+    <div class="grid grid-cols-2 gap-4">
+      ${fieldInput("displayOrder", "Display Order", b.displayOrder ?? 0, "number")}
+      ${fieldSelect("status", "Status", ["Active", "Disabled"], b.status || "Active")}
+    </div>
+    ${modalFooter(editingId ? "Update Banner" : "Create Banner")}
+  </form>`;
+}
+
+/* ════════════════ CARTS (all users) ════════════════ */
+async function loadCarts() {
+  const grid = document.getElementById("carts-grid");
+  grid.innerHTML = `<div class="bg-white rounded-2xl border border-slate-200 p-5"><div class="skeleton h-20 rounded-xl"></div></div>`;
+  const res = await apiFetch("/cart");
+  if (!res) return;
+  state.carts = res.filter((c) => c.items && c.items.length);
+
+  grid.innerHTML = state.carts.length ? state.carts.map((c) => {
+    const subtotal = c.items.reduce((s, i) => s + i.price * i.quantity, 0);
+    return `
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+      <div class="flex items-center justify-between flex-wrap gap-2 mb-4">
+        <div><p class="font-bold text-sm">Cart of <span class="text-brand-600">${esc(c.user)}</span></p>
+        <p class="text-xs text-slate-400">${c.items.length} line item(s) · updated ${fmtDate(c.updatedAt)}</p></div>
+        <span class="font-display font-bold">${formatINR(subtotal)}</span>
+      </div>
+      <div class="space-y-2">
+        ${c.items.map((i) => `
+          <div class="flex items-center gap-3 bg-slate-50 rounded-xl p-2.5">
+            <img src="${productImage(i.product?.image)}" class="w-9 h-9 rounded-lg object-cover bg-white" alt=""/>
+            <div class="flex-1 min-w-0"><p class="text-xs font-semibold truncate">${esc(i.product?.name || "Deleted product")}</p><p class="text-[11px] text-slate-400">Qty ${i.quantity} × ${formatINR(i.price)}</p></div>
+            <span class="text-xs font-semibold">${formatINR(i.price * i.quantity)}</span>
+          </div>`).join("")}
+      </div>
+    </div>`;
+  }).join("")
+  : `<div class="text-center text-slate-400 text-sm py-16">No active carts across customers.</div>`;
+}
+
+/* ════════════════ WISHLISTS (all users) ════════════════ */
+async function loadWishlists() {
+  const grid = document.getElementById("wishlists-grid");
+  grid.innerHTML = `<div class="bg-white rounded-2xl border border-slate-200 p-5"><div class="skeleton h-20 rounded-xl"></div></div>`;
+  const res = await apiFetch("/wishlist/all");
+  if (!res) return;
+  state.wishlists = res.filter((w) => w.products && w.products.length);
+
+  grid.innerHTML = state.wishlists.length ? state.wishlists.map((w) => `
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+      <div class="flex items-center justify-between mb-4">
+        <p class="font-bold text-sm">Wishlist of <span class="text-pink-600">${esc(w.user)}</span></p>
+        <span class="text-xs text-slate-400">${w.products.length} saved item(s)</span>
+      </div>
+      <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3">
+        ${w.products.map((p) => `
+          <div class="bg-slate-50 rounded-xl p-2">
+            <img src="${productImage(p.image)}" class="w-full aspect-square object-cover rounded-lg mb-2 bg-white" alt=""/>
+            <p class="text-[11px] font-semibold truncate">${esc(p.name)}</p>
+            <p class="text-[11px] text-slate-400">${formatINR(p.price)}</p>
+          </div>`).join("")}
+      </div>
+    </div>`).join("")
+  : `<div class="text-center text-slate-400 text-sm py-16">No wishlists saved across customers.</div>`;
+}
+
+/* ════════════════ PAYMENTS ════════════════ */
+async function loadPayments() {
+  const tbody = document.getElementById("payments-tbody");
+  tbody.innerHTML = skeletonRows(5);
+  const res = await apiFetch("/payments/all");
+  if (!res) return;
+  state.payments = res;
+
+  const PAY_STATUSES = ["Pending", "Processing", "Success", "Failed", "Refunded"];
+  tbody.innerHTML = res.length ? res.map((p) => `
+    <tr class="hover:bg-slate-50">
+      <td class="px-5 py-3"><p class="font-mono text-xs font-semibold">${esc(p.transactionId || "—")}</p><p class="text-[11px] text-slate-400">${esc(p.paymentMethod)}</p></td>
+      <td class="px-4 py-3"><p class="font-semibold text-xs">${esc(p.user?.name || "Unknown")}</p><p class="text-[11px] text-slate-400">${esc(p.user?.email || "")}</p></td>
+      <td class="px-4 py-3 text-slate-600 text-xs">${esc(p.currency)} · #${String(p.order?._id || "").slice(-6).toUpperCase()}</td>
+      <td class="px-4 py-3 font-bold whitespace-nowrap">${formatINR(p.amount)}</td>
+      <td class="px-4 py-3 text-xs text-slate-500">${fmtDate(p.paidAt || p.createdAt)}</td>
+      <td class="px-4 py-3">
+        <select data-payment-status="${p._id}" class="text-xs font-semibold px-2 py-1.5 rounded-lg border border-slate-200 bg-white focus:outline-none focus:border-brand-400">
+          ${PAY_STATUSES.map((s) => `<option ${s === p.status ? "selected" : ""}>${s}</option>`).join("")}
+        </select>
+      </td>
+      <td class="px-4 py-3">
+        <div class="flex justify-end gap-1.5">
+          ${p.status !== "Success" && p.status !== "Refunded" ? `<button data-verify-payment="${p._id}" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100">Verify</button>` : ""}
+        </div>
+      </td>
+    </tr>`).join("")
+    : emptyRow(7, "No payments recorded yet.");
+}
+
+/* ════════════════ SETTINGS ════════════════ */
+async function loadSettings() {
+  const res = await apiFetch("/settings");
+  if (!res) return;
+  state.settings = res;
+  const f = document.getElementById("settings-form");
+  Object.entries(res).forEach(([k, v]) => { if (f.elements[k]) f.elements[k].value = v; });
+}
+
+async function saveSettings(e) {
+  e.preventDefault();
+  const body = {};
+  new FormData(e.target).forEach((v, k) => {
+    body[k] = ["freeDeliveryAbove", "deliveryFee", "gstPercent"].includes(k) ? Number(v) : v;
+  });
+  const res = await apiFetch("/settings", { method: "PUT", body: JSON.stringify(body) });
+  const msg = document.getElementById("settings-message");
+  if (res) { msg.textContent = "✔ Saved!"; msg.className = "ml-3 text-sm font-semibold text-emerald-600"; toast("Settings saved"); }
+  else { msg.textContent = "✕ Save failed"; msg.className = "ml-3 text-sm font-semibold text-red-500"; }
+  setTimeout(() => msg.textContent = "", 2500);
+}
+
+/* ════════════════ EVENT WIRING ════════════════ */
+renderSidebar();
+renderAdminUser();
+showView("dashboard");
+
+document.body.addEventListener("click", async (e) => {
+  const nav = e.target.closest("[data-nav]");
+  if (nav) return showView(nav.dataset.nav);
+  const goto = e.target.closest("[data-goto]");
+  if (goto) return showView(goto.dataset.goto);
+
+  /* Products */
+  const addProd = e.target.closest("#add-product-btn");
+  if (addProd) { editingId = null; openModal("Add New Product", productForm()); document.getElementById("product-form").addEventListener("submit", saveProduct); return; }
+  const editProd = e.target.closest("[data-edit-product]");
+  if (editProd) {
+    const p = state.products.find((x) => x._id === editProd.dataset.editProduct);
+    editingId = p._id; openModal("Edit Product", productForm(p));
+    document.getElementById("product-form").addEventListener("submit", saveProduct);
+    return;
+  }
+  const delProd = e.target.closest("[data-del-product]");
+  if (delProd) {
+    askConfirm("Delete product?", "This permanently removes the product.", async () => {
+      const r = await apiFetch(`/products/${delProd.dataset.delProduct}`, { method: "DELETE" });
+      if (r) { toast(r.message); loadProducts(); } else toast("Delete failed", "error");
+    });
+    return;
+  }
+
+  /* Orders */
+  const viewOrder = e.target.closest("[data-view-order]");
+  if (viewOrder) {
+    const o = state.orders.find((x) => x._id === viewOrder.dataset.viewOrder);
+    const fresh = await apiFetch(`/orders/${o._id}`);
+    orderDetailsModal(fresh || o);
+    return;
+  }
+  const delOrder = e.target.closest("[data-del-order]");
+  if (delOrder) {
+    askConfirm("Delete order?", "The order and its payment records are permanently removed.", async () => {
+      const r = await apiFetch(`/orders/${delOrder.dataset.delOrder}`, { method: "DELETE" });
+      if (r) { toast(r.message); loadOrders(); } else toast("Delete failed", "error");
+    });
+    return;
+  }
+
+  /* Customers */
+  const delCust = e.target.closest("[data-del-customer]");
+  if (delCust) {
+    askConfirm("Delete customer?", "This removes the customer account permanently.", async () => {
+      const r = await apiFetch(`/customers/${delCust.dataset.delCustomer}`, { method: "DELETE" });
+      if (r) { toast(r.message); loadCustomers(); } else toast("Delete failed", "error");
+    });
+    return;
+  }
+  const viewCust = e.target.closest("[data-view-customer]");
+  if (viewCust) {
+    const c = await apiFetch(`/customers/${viewCust.dataset.viewCustomer}`);
+    if (!c) return;
+    openModal(`${c.name}'s Profile`, `
+      <div class="space-y-4 text-sm">
+        <div class="grid grid-cols-2 gap-4">
+          <div><p class="text-xs text-slate-400 uppercase font-semibold">Email</p><p class="font-semibold">${esc(c.email)}</p></div>
+          <div><p class="text-xs text-slate-400 uppercase font-semibold">Phone</p><p class="font-semibold">${esc(c.phone || "—")}</p></div>
+          <div><p class="text-xs text-slate-400 uppercase font-semibold">Orders</p><p class="font-semibold">${c.orders.length}</p></div>
+          <div><p class="text-xs text-slate-400 uppercase font-semibold">Joined</p><p class="font-semibold">${fmtDate(c.createdAt)}</p></div>
+        </div>
+        ${c.orders.length ? `
+        <div class="border border-slate-100 rounded-xl divide-y divide-slate-100 max-h-64 overflow-y-auto">
+          ${c.orders.map((o) => `
+            <div class="flex items-center justify-between p-3">
+              <div><p class="font-mono text-xs">#${String(o._id).slice(-8).toUpperCase()}</p><p class="text-[11px] text-slate-400">${fmtDate(o.createdAt)}</p></div>
+              <div class="flex items-center gap-2"><span class="font-semibold text-sm">${formatINR(o.totalPrice)}</span>${statusBadge(o.status)}</div>
+            </div>`).join("")}
+        </div>` : `<p class="text-slate-400 text-xs">No orders yet.</p>`}
+      </div>`);
+    return;
+  }
+
+  /* Categories */
+  const addCat = e.target.closest("#add-category-btn");
+  if (addCat) { editingId = null; openModal("Add Category", categoryForm()); document.getElementById("category-form").addEventListener("submit", saveCategory); return; }
+  const editCat = e.target.closest("[data-edit-category]");
+  if (editCat) {
+    const c = state.categories.find((x) => x._id === editCat.dataset.editCategory);
+    editingId = c._id; openModal("Edit Category", categoryForm(c));
+    document.getElementById("category-form").addEventListener("submit", saveCategory);
+    return;
+  }
+  const toggleCat = e.target.closest("[data-toggle-category]");
+  if (toggleCat) {
+    const c = state.categories.find((x) => x._id === toggleCat.dataset.toggleCategory);
+    const r = await apiFetch(`/categories/${c._id}`, { method: "PATCH", body: JSON.stringify({ status: c.status === "Active" ? "Disabled" : "Active" }) });
+    if (r) { toast(r.message); loadCategories(); } else toast("Update failed", "error");
+    return;
+  }
+  const delCat = e.target.closest("[data-del-category]");
+  if (delCat) {
+    askConfirm("Delete category?", "This removes the category permanently.", async () => {
+      const r = await apiFetch(`/categories/${delCat.dataset.delCategory}`, { method: "DELETE" });
+      if (r) { toast(r.message); loadCategories(); } else toast("Delete failed", "error");
+    });
+    return;
+  }
+
+  /* Banners */
+  const addBan = e.target.closest("#add-banner-btn");
+  if (addBan) { editingId = null; openModal("Add Banner", bannerForm()); document.getElementById("banner-form").addEventListener("submit", saveBanner); return; }
+  const editBan = e.target.closest("[data-edit-banner]");
+  if (editBan) {
+    const b = state.banners.find((x) => x._id === editBan.dataset.editBanner);
+    editingId = b._id; openModal("Edit Banner", bannerForm(b));
+    document.getElementById("banner-form").addEventListener("submit", saveBanner);
+    return;
+  }
+  const toggleBan = e.target.closest("[data-toggle-banner]");
+  if (toggleBan) {
+    const b = state.banners.find((x) => x._id === toggleBan.dataset.toggleBanner);
+    const r = await apiFetch(`/banners/${b._id}`, { method: "PATCH", body: JSON.stringify({ status: b.status === "Active" ? "Disabled" : "Active" }) });
+    if (r) { toast(r.message); loadBanners(); } else toast("Update failed", "error");
+    return;
+  }
+  const delBan = e.target.closest("[data-del-banner]");
+  if (delBan) {
+    askConfirm("Delete banner?", "It will disappear from the homepage slider immediately.", async () => {
+      const r = await apiFetch(`/banners/${delBan.dataset.delBanner}`, { method: "DELETE" });
+      if (r) { toast(r.message); loadBanners(); } else toast("Delete failed", "error");
+    });
+    return;
+  }
+
+  /* Payments verify */
+  const verifyPay = e.target.closest("[data-verify-payment]");
+  if (verifyPay) {
+    const r = await apiFetch(`/payments/${verifyPay.dataset.verifyPayment}/verify`, { method: "PATCH" });
+    if (r) { toast(r.message); loadPayments(); } else toast("Verify failed", "error");
+    return;
+  }
+});
+
+/* Select changes (order & payment statuses) */
+document.body.addEventListener("change", async (e) => {
+  const os = e.target.closest("[data-order-status]");
+  if (os) {
+    const r = await apiFetch(`/orders/${os.dataset.orderStatus}/status`, { method: "PATCH", body: JSON.stringify({ status: os.value }) });
+    if (r) { toast(r.message); loadOrders(); } else toast("Update failed", "error");
+    return;
+  }
+  const ps = e.target.closest("[data-payment-status]");
+  if (ps) {
+    const r = await apiFetch(`/payments/${ps.dataset.paymentStatus}/status`, { method: "PATCH", body: JSON.stringify({ status: ps.value }) });
+    if (r) { toast(r.message); loadPayments(); } else toast("Update failed", "error");
+  }
+});
+
+/* Product filters debounce */
+let prodTimer;
+["prod-search", "prod-filter-cat", "prod-sort"].forEach((id) => {
+  document.getElementById(id)?.addEventListener(id === "prod-search" ? "input" : "change", () => {
+    clearTimeout(prodTimer);
+    prodTimer = setTimeout(() => { state.productPage = 1; loadProducts(); }, 300);
+  });
+});
+let custTimer;
+document.getElementById("cust-search")?.addEventListener("input", () => {
+  clearTimeout(custTimer);
+  custTimer = setTimeout(loadCustomers, 300);
+});
+
+document.body.addEventListener("click", (e) => {
+  const pg = e.target.closest("[data-prod-page]");
+  if (pg) { state.productPage = Number(pg.dataset.prodPage); loadProducts(); }
+});
+
+/* Category & banner form submit handlers */
+async function saveCategory(e) {
+  e.preventDefault();
+  const body = Object.fromEntries(new FormData(e.target).entries());
+  body.displayOrder = Number(body.displayOrder || 0);
+  const res = editingId
+    ? await apiFetch(`/categories/${editingId}`, { method: "PUT", body: JSON.stringify(body) })
+    : await apiFetch("/categories", { method: "POST", body: JSON.stringify(body) });
+  if (!res) return toast("Failed to save category", "error");
+  closeModal(); toast(res.message || "Saved"); loadCategories();
+}
+async function saveBanner(e) {
+  e.preventDefault();
+  const body = Object.fromEntries(new FormData(e.target).entries());
+  body.displayOrder = Number(body.displayOrder || 0);
+  const res = editingId
+    ? await apiFetch(`/banners/${editingId}`, { method: "PUT", body: JSON.stringify(body) })
+    : await apiFetch("/banners", { method: "POST", body: JSON.stringify(body) });
+  if (!res) return toast("Failed to save banner", "error");
+  closeModal(); toast(res.message || "Saved"); loadBanners();
+}
+
+/* Settings form */
+document.getElementById("settings-form").addEventListener("submit", saveSettings);
+
+/* Sidebar mobile toggle */
+document.getElementById("sidebar-open").addEventListener("click", openSidebar);
+document.getElementById("sidebar-close").addEventListener("click", closeSidebar);
+document.getElementById("sidebar-overlay").addEventListener("click", closeSidebar);
+
+/* Modal overlay close */
+document.getElementById("admin-modal").addEventListener("click", (e) => { if (e.target.id === "admin-modal") closeModal(); });
+
+/* Logout */
+document.getElementById("logout-btn").addEventListener("click", () => {
+  askConfirm("Log out?", "You will be returned to the store sign-in page.", async () => {
+    apiLogout();
+    window.location.href = "account.html";
+  }, "Log Out");
+});
+</script>
+</body>
+</html>

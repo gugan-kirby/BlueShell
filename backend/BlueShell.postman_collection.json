@@ -1,0 +1,184 @@
+{
+  "info": {
+    "name": "BlueShell API (No JWT)",
+    "description": "BlueShell e-commerce REST API. No JWT, — every endpoint is open and responses use the { success, message, data } envelope. Login simply validates credentials and returns the user.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base",   "value": "http://localhost:5000/api" },
+    { "key": "userId", "value": "guest_1234" },
+    { "key": "adminEmail",    "value": "admin@example.com" },
+    { "key": "adminPassword", "value": "change-me" }
+  ],
+  "item": [
+    { "name": "Auth", "item": [
+      { "name": "Login (no token returned)", "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}" },
+        "url": "{{base}}/auth/login"
+      }},
+      { "name": "Register", "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"name\": \"Test User\",\n  \"email\": \"test@example.com\",\n  \"password\": \"test@123\"\n}" },
+        "url": "{{base}}/auth/register"
+      }},
+      { "name": "Get Profile", "request": { "method": "GET", "url": "{{base}}/auth/profile?userId={{userId}}" } },
+      { "name": "Update Profile", "request": {
+        "method": "PUT",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"userId\": \"{{userId}}\",\n  \"phone\": \"+91 99999 99999\"\n}" },
+        "url": "{{base}}/auth/profile"
+      }}
+    ]},
+    { "name": "Products", "item": [
+      { "name": "List (filters/sort/pagination)", "request": { "method": "GET", "url": "{{base}}/products?page=1&limit=12&sort=price-low&category=Electronics&rating=4" } },
+      { "name": "All Products", "request": { "method": "GET", "url": "{{base}}/products/all" } },
+      { "name": "Categories", "request": { "method": "GET", "url": "{{base}}/products/categories" } },
+      { "name": "Featured", "request": { "method": "GET", "url": "{{base}}/products/featured" } },
+      { "name": "Create", "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"name\": \"New Product\",\n  \"description\": \"Great product\",\n  \"category\": \"Electronics\",\n  \"brand\": \"BlueShell\",\n  \"price\": 1999,\n  \"oldPrice\": 2499,\n  \"discount\": 20,\n  \"stock\": 50,\n  \"rating\": 4.5,\n  \"reviews\": 10,\n  \"image\": \"https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=600\",\n  \"badge\": \"New\",\n  \"status\": \"Active\"\n}" },
+        "url": "{{base}}/products"
+      }},
+      { "name": "Update (PUT)", "request": {
+        "method": "PUT",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"price\": 1799\n}" },
+        "url": "{{base}}/products/:productId",
+        "protocolProfileBehavior": {}
+      }},
+      { "name": "Partial Update (PATCH)", "request": {
+        "method": "PATCH",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"stock\": 42,\n  \"status\": \"Disabled\"\n}" },
+        "url": "{{base}}/products/:productId"
+      }},
+      { "name": "Delete", "request": { "method": "DELETE", "url": "{{base}}/products/:productId" } }
+    ]},
+    { "name": "Cart", "item": [
+      { "name": "All Carts (admin view)", "request": { "method": "GET", "url": "{{base}}/cart" } },
+      { "name": "My Cart", "request": { "method": "GET", "url": "{{base}}/cart/{{userId}}" } },
+      { "name": "Add Item", "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"userId\": \"{{userId}}\",\n  \"productId\": \"PRODUCT_ID\",\n  \"quantity\": 2\n}" },
+        "url": "{{base}}/cart"
+      }},
+      { "name": "Update Quantity (PUT)", "request": {
+        "method": "PUT",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"quantity\": 3\n}" },
+        "url": "{{base}}/cart/{{userId}}/items/:productId"
+      }},
+      { "name": "Update Quantity (PATCH)", "request": {
+        "method": "PATCH",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"quantity\": 3\n}" },
+        "url": "{{base}}/cart/{{userId}}/items/:productId"
+      }},
+      { "name": "Remove Item", "request": { "method": "DELETE", "url": "{{base}}/cart/{{userId}}/items/:productId" } },
+      { "name": "Clear Cart", "request": { "method": "DELETE", "url": "{{base}}/cart/clear/{{userId}}" } },
+      { "name": "Apply Coupon", "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"userId\": \"{{userId}}\",\n  \"code\": \"BLUESHELL10\"\n}" },
+        "url": "{{base}}/cart/coupon"
+      }}
+    ]},
+    { "name": "Wishlist", "item": [
+      { "name": "All Wishlists (admin view)", "request": { "method": "GET", "url": "{{base}}/wishlist/all" } },
+      { "name": "My Wishlist", "request": { "method": "GET", "url": "{{base}}/wishlist?userId={{userId}}" } },
+      { "name": "Add Item", "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"userId\": \"{{userId}}\",\n  \"productId\": \"PRODUCT_ID\"\n}" },
+        "url": "{{base}}/wishlist"
+      }},
+      { "name": "Update Wishlist (PATCH)", "request": {
+        "method": "PATCH",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"userId\": \"{{userId}}\",\n  \"productIds\": [\"ID_ONE\", \"ID_TWO\"]\n}" },
+        "url": "{{base}}/wishlist"
+      }},
+      { "name": "Remove Item", "request": { "method": "DELETE", "url": "{{base}}/wishlist/:productId?userId={{userId}}" } },
+      { "name": "Clear Wishlist", "request": { "method": "DELETE", "url": "{{base}}/wishlist/clear/{{userId}}" } }
+    ]},
+    { "name": "Orders", "item": [
+      { "name": "Place Order (from cart)", "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"userId\": \"{{userId}}\",\n  \"shippingAddress\": {\n    \"name\": \"Hariharan\",\n    \"phone\": \"9876543210\",\n    \"street\": \"42 Shell Street\",\n    \"city\": \"Chennai\",\n    \"state\": \"TN\",\n    \"pincode\": \"600001\"\n  },\n  \"paymentMethod\": \"UPI\"\n}" },
+        "url": "{{base}}/orders"
+      }},
+      { "name": "All Orders (admin view)", "request": { "method": "GET", "url": "{{base}}/orders" } },
+      { "name": "User Orders", "request": { "method": "GET", "url": "{{base}}/orders/user/{{userId}}" } },
+      { "name": "Order Details", "request": { "method": "GET", "url": "{{base}}/orders/:orderId" } },
+      { "name": "Update Status", "request": {
+        "method": "PATCH",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"status\": \"Out for Delivery\"\n}" },
+        "url": "{{base}}/orders/:orderId/status"
+      }},
+      { "name": "Cancel Order", "request": { "method": "PATCH", "url": "{{base}}/orders/:orderId/cancel" } },
+      { "name": "Delete Order", "request": { "method": "DELETE", "url": "{{base}}/orders/:orderId" } }
+    ]},
+    { "name": "Payments", "item": [
+      { "name": "All Payments (admin view)", "request": { "method": "GET", "url": "{{base}}/payments/all" } },
+      { "name": "User Payments", "request": { "method": "GET", "url": "{{base}}/payments/user/{{userId}}" } },
+      { "name": "Create Payment", "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"orderId\": \"ORDER_ID\",\n  \"paymentMethod\": \"UPI\",\n  \"paymentDetails\": { \"upiId\": \"user@upi\" }\n}" },
+        "url": "{{base}}/payments"
+      }},
+      { "name": "Verify Payment", "request": { "method": "PATCH", "url": "{{base}}/payments/:paymentId/verify" } },
+      { "name": "Update Status", "request": {
+        "method": "PATCH",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"status\": \"Refunded\"\n}" },
+        "url": "{{base}}/payments/:paymentId/status"
+      }}
+    ]},
+    { "name": "Banners", "item": [
+      { "name": "Active Banners (homepage)", "request": { "method": "GET", "url": "{{base}}/banners" } },
+      { "name": "All Banners (admin)", "request": { "method": "GET", "url": "{{base}}/banners/all" } },
+      { "name": "Create Banner", "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"title\": \"Electronics Mega Sale\",\n  \"subtitle\": \"Up to 40% OFF\",\n  \"image\": \"https://images.unsplash.com/photo-1498049794561-7780e7231661?w=1600\",\n  \"buttonText\": \"Shop Now\",\n  \"buttonUrl\": \"shop.html\",\n  \"displayOrder\": 1\n}" },
+        "url": "{{base}}/banners"
+      }},
+      { "name": "Enable / Disable (PATCH)", "request": {
+        "method": "PATCH",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"status\": \"Disabled\"\n}" },
+        "url": "{{base}}/banners/:bannerId"
+      }},
+      { "name": "Delete Banner", "request": { "method": "DELETE", "url": "{{base}}/banners/:bannerId" } }
+    ]},
+    { "name": "Categories", "item": [
+      { "name": "List Categories", "request": { "method": "GET", "url": "{{base}}/categories" } },
+      { "name": "Create Category", "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"name\": \"Gaming\",\n  \"description\": \"Consoles and accessories\"\n}" },
+        "url": "{{base}}/categories"
+      }},
+      { "name": "Delete Category", "request": { "method": "DELETE", "url": "{{base}}/categories/:categoryId" } }
+    ]},
+    { "name": "Admin & Settings", "item": [
+      { "name": "Dashboard Stats", "request": { "method": "GET", "url": "{{base}}/admin/stats" } },
+      { "name": "Customers List", "request": { "method": "GET", "url": "{{base}}/customers?search=hari" } },
+      { "name": "Store Settings", "request": { "method": "GET", "url": "{{base}}/settings" } },
+      { "name": "Update Settings", "request": {
+        "method": "PUT",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"announcement\": \"Diwali sale live now!\"\n}" },
+        "url": "{{base}}/settings"
+      }}
+    ]}
+  ]
+}
