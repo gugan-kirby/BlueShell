@@ -1,6 +1,7 @@
-const express         = require("express");
-const User            = require("../models/User");
-const { signToken }   = require("../utils/token");
+const express          = require("express");
+const User             = require("../models/User");
+const { signToken }    = require("../utils/token");
+const { authenticate } = require("../middleware/auth");
 
 const router = express.Router();
 
@@ -69,30 +70,41 @@ router.post("/login", async (req, res) => {
   }
 });
 
-  //  GET /api/auth/profile?userId=...
-
-router.get("/profile", async (req, res) => {
-  try {
-    const user = await User.findById(req.query.userId);
-    if (!user) return res.status(404).json({ success: false, message: "User not found" });
-    res.json({ success: true, message: "Profile loaded", data: user.toSafeJSON() });
-  } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
-  }
+/* GET /api/auth/profile — the signed-in user's profile */
+router.get("/profile", authenticate, (req, res) => {
+  res.json({ success: true, message: "Profile loaded", data: req.user.toSafeJSON() });
 });
 
-/* ══════════════════════════════════════════════════════════
-   PUT /api/auth/profile   Body: { userId, ...fields }
-══════════════════════════════════════════════════════════ */
-router.put("/profile", async (req, res) => {
-  try {
-    const { userId, name, phone, address, password } = req.body;
-    const user = await User.findById(userId);
-    if (!user) return res.status(404).json({ success: false, message: "User not found" });
+/* PUT /api/auth/profile — update the signed-in user
+   Body: { name?, phone?, address?, password?, currentPassword? }
+   A password change returns a fresh token; older tokens are revoked. */
+router.put("/profile", authenticate, async (req, res) => {
+  const { name, phone, address, password, currentPassword } = req.body;
+  const bad = (message) => res.status(400).json({ success: false, message });
 
-    if (name)    user.name  = name;
+  /* ── Validate first: nothing is changed unless the whole request is valid ── */
+  if (name !== undefined && (typeof name !== "string" || !name.trim())) return bad("Name must be a non-empty string");
+  if (phone !== undefined && typeof phone !== "string") return bad("Phone must be a string");
+  if (address !== undefined) {
+    const fields = ["street", "city", "state", "pincode"];
+    const isPlainObject = address !== null && typeof address === "object" && !Array.isArray(address);
+    if (!isPlainObject || fields.some((f) => address[f] !== undefined && typeof address[f] !== "string")) {
+      return bad("Address fields must be strings");
+    }
+  }
+  if (password !== undefined) {
+    if (typeof password !== "string" || password.length < 6) return bad("Password must be at least 6 characters");
+    /* 400, not 401: a mistyped current password must not end the session */
+    if (typeof currentPassword !== "string" || !(await req.user.matchPassword(currentPassword))) {
+      return bad("Current password is incorrect");
+    }
+  }
+
+  try {
+    const user = req.user;
+    if (name !== undefined) user.name = name;
     if (phone !== undefined) user.phone = phone;
-    if (address) {
+    if (address !== undefined) {
       user.address = {
         street:  address.street  ?? user.address.street,
         city:    address.city    ?? user.address.city,
@@ -100,17 +112,21 @@ router.put("/profile", async (req, res) => {
         pincode: address.pincode ?? user.address.pincode,
       };
     }
-    if (password) {
-      if (String(password).length < 6) {
-        return res.status(400).json({ success: false, message: "Password must be at least 6 characters" });
-      }
-      user.password = password; /* hashed by pre-save hook */
-    }
+    if (password !== undefined) user.password = password; /* hashed + tokenVersion bumped in pre-save */
 
     await user.save();
-    res.json({ success: true, message: "Profile updated", data: user.toSafeJSON() });
+    res.json({
+      success: true,
+      message: "Profile updated",
+      ...(password !== undefined && { token: signToken(user) }),
+      data:    user.toSafeJSON(),
+    });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    if (err.name === "VersionError") {
+      return res.status(409).json({ success: false, message: "Profile was changed elsewhere. Please retry." });
+    }
+    if (err.name === "ValidationError" || err.name === "CastError") return bad("Invalid profile data");
+    res.status(500).json({ success: false, message: "Could not update profile" });
   }
 });
 

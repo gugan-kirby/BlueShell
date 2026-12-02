@@ -3,6 +3,7 @@ const jwt                                       = require("jsonwebtoken");
 const request                                   = require("supertest");
 const { authenticate, optionalAuth, adminOnly } = require("../middleware/auth");
 const User                                      = require("../models/User");
+const { signToken }                             = require("../utils/token");
 const { createUser, createAdmin, auth }         = require("./helpers");
 
 function appWith(...middleware) {
@@ -20,6 +21,31 @@ describe("authenticate", () => {
 
   test("401 with a malformed token", async () => {
     expect((await request(app).get("/t").set(auth("not-a-jwt"))).status).toBe(401);
+  });
+
+  test("401 when the token version no longer matches the user", async () => {
+    const { user, token } = await createUser();
+    await User.findByIdAndUpdate(user._id, { $inc: { tokenVersion: 1 } });
+    expect((await request(app).get("/t").set(auth(token))).status).toBe(401);
+  });
+
+  test("401 for a token without a version claim", async () => {
+    const { user } = await createUser();
+    const token = jwt.sign({ sub: String(user._id) }, process.env.JWT_SECRET);
+    expect((await request(app).get("/t").set(auth(token))).status).toBe(401);
+  });
+
+  test("401 for a token whose ver is a string", async () => {
+    const { user } = await createUser();
+    const token = jwt.sign({ sub: String(user._id), ver: "0" }, process.env.JWT_SECRET);
+    expect((await request(app).get("/t").set(auth(token))).status).toBe(401);
+  });
+
+  test("legacy user without a stored tokenVersion can use a freshly signed token", async () => {
+    const { user } = await createUser();
+    await User.collection.updateOne({ _id: user._id }, { $unset: { tokenVersion: "" } });
+    const token = signToken(await User.findById(user._id));
+    expect((await request(app).get("/t").set(auth(token))).status).toBe(200);
   });
 
   test("401 when the user no longer exists", async () => {
@@ -64,9 +90,8 @@ describe("authenticate", () => {
 
   test("500 (not 401) when the database fails", async () => {
     const { token } = await createUser();
-    const spy = jest.spyOn(User, "findById").mockRejectedValueOnce(new Error("db down"));
+    jest.spyOn(User, "findById").mockRejectedValueOnce(new Error("db down"));
     expect((await request(app).get("/t").set(auth(token))).status).toBe(500);
-    spy.mockRestore();
   });
 
   test("500 (not 401) when the JWT secret is misconfigured", async () => {
@@ -118,6 +143,14 @@ describe("adminOnly", () => {
 describe("optionalAuth", () => {
   const app = appWith(optionalAuth);
 
+  test("a revoked token falls back to guest", async () => {
+    const { user, token } = await createUser();
+    await User.findByIdAndUpdate(user._id, { $inc: { tokenVersion: 1 } });
+    const res = await request(app).get("/t").set(auth(token));
+    expect(res.status).toBe(200);
+    expect(res.body.id).toBeNull();
+  });
+
   test("continues as anonymous without a token", async () => {
     const res = await request(app).get("/t");
     expect(res.status).toBe(200);
@@ -137,8 +170,7 @@ describe("optionalAuth", () => {
 
   test("500 (not anonymous) when the database fails", async () => {
     const { token } = await createUser();
-    const spy = jest.spyOn(User, "findById").mockRejectedValueOnce(new Error("db down"));
+    jest.spyOn(User, "findById").mockRejectedValueOnce(new Error("db down"));
     expect((await request(app).get("/t").set(auth(token))).status).toBe(500);
-    spy.mockRestore();
   });
 });

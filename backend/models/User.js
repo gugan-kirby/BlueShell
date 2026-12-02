@@ -3,24 +3,45 @@ const bcrypt   = require("bcryptjs");
 
 const userSchema = new mongoose.Schema(
   {
-    name:     { type: String, required: true, trim: true },
-    email:    { type: String, required: true, unique: true, lowercase: true, trim: true },
-    password: { type: String, required: true, minlength: 6 },
-    phone:    { type: String, default: "" },
-    address:  {
+    name:         { type: String, required: true, trim: true },
+    email:        { type: String, required: true, unique: true, lowercase: true, trim: true },
+    password:     { type: String, required: true, minlength: 6 },
+    phone:        { type: String, default: "" },
+    address:      {
       street:  { type: String, default: "" },
       city:    { type: String, default: "" },
       state:   { type: String, default: "" },
       pincode: { type: String, default: "" },
     },
-    role:     { type: String, enum: ["user", "admin"], default: "user" },
+    role:         { type: String, enum: ["user", "admin"], default: "user" },
+    tokenVersion: { type: Number, default: 0 },
   },
-  { timestamps: true }
+  { timestamps: true, optimisticConcurrency: true }
 );
+
+/* ── Never serialize credentials or internal counters ── */
+userSchema.set("toJSON", {
+  transform: (_doc, ret) => {
+    delete ret.password;
+    delete ret.tokenVersion;
+    delete ret.__v;
+    return ret;
+  },
+});
+
+/* ── Passwords change only via save(): hashing + tokenVersion bump live in pre-save ── */
+userSchema.pre(["findOneAndUpdate", "updateOne", "updateMany"], function () {
+  const update = this.getUpdate() || {};
+  if ("password" in update || "password" in (update.$set || {})) {
+    throw new Error("Use save() to change passwords");
+  }
+});
 
 /* Passwords are ALWAYS hashed — never stored in plain text */
 userSchema.pre("save", async function (next) {
   if (!this.isModified("password")) return next();
+  /* Invalidate every token issued before this password change */
+  if (!this.isNew) this.tokenVersion += 1;
   const salt = await bcrypt.genSalt(10);
   this.password = await bcrypt.hash(this.password, salt);
   next();

@@ -24,11 +24,14 @@ function decode(token) {
 
 const OBJECT_ID = /^[0-9a-f]{24}$/i;
 
-/* sub must be a plain ObjectId string: never pass token data into a query as-is */
+/* sub must be a plain ObjectId string: never pass token data into a query as-is.
+   ver must match the user's current tokenVersion (bumped on password change). */
 async function loadUser(token) {
   const payload = decode(token);
   if (typeof payload?.sub !== "string" || !OBJECT_ID.test(payload.sub)) return null;
-  return User.findById(payload.sub);
+  const user = await User.findById(payload.sub);
+  if (!user || payload.ver !== user.tokenVersion) return null;
+  return user;
 }
 
 /* ── Middleware ── */

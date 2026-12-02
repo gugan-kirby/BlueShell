@@ -50,7 +50,7 @@ describe("verifyToken", () => {
     expect(() => verifyToken(jwt.sign({ sub: "x" }, SECRET, { algorithm: "HS512" }))).toThrow(/invalid algorithm/);
   });
 
-  test("payload carries only sub, iat and exp (no role)", () => {
-    expect(Object.keys(verifyToken(signToken({ _id: "abc" }))).sort()).toEqual(["exp", "iat", "sub"]);
+  test("payload carries only sub, ver, iat and exp (no role)", () => {
+    expect(Object.keys(verifyToken(signToken({ _id: "abc", tokenVersion: 3 }))).sort()).toEqual(["exp", "iat", "sub", "ver"]);
   });
 });
