@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>About — BlueShell</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = {
+    theme: {
+      extend: {
+        colors: { brand: { 50:"#EEF2FF",100:"#DCE5FF",400:"#5B7CFA",500:"#2952E3",600:"#2545C7",700:"#1B3BB8" } },
+        fontFamily: { display: ["Sora","sans-serif"], sans: ["Inter","sans-serif"] }
+      }
+    }
+  }
+</script>
+</head>
+<body class="bg-[#F5F7FB] text-slate-900 antialiased">
+
+<div id="toast-container" class="fixed top-20 right-6 z-[100] flex flex-col gap-2 items-end"></div>
+
+<!-- HEADER -->
+<header class="sticky top-0 z-50 bg-white border-b border-slate-200">
+  <div class="mx-auto w-full max-w-[1440px] px-6 lg:px-10">
+    <div class="flex items-center justify-between h-16 gap-6">
+      <a href="index.html" class="flex items-center gap-2 shrink-0">
+        <svg width="36" height="36" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M50 10 C30 10 15 25 15 45 C15 55 20 63 28 68 L22 85 L35 78 C40 81 45 83 50 83 C55 83 60 81 65 78 L78 85 L72 68 C80 63 85 55 85 45 C85 25 70 10 50 10Z" fill="#1a6fb5" opacity="0.15"/>
+          <path d="M50 12 C50 12 50 75 50 80" stroke="#1565C0" stroke-width="2.5" stroke-linecap="round"/>
+          <path d="M50 12 C35 20 22 35 20 55" stroke="#1565C0" stroke-width="2.5" stroke-linecap="round"/>
+          <path d="M50 12 C65 20 78 35 80 55" stroke="#1565C0" stroke-width="2.5" stroke-linecap="round"/>
+          <path d="M50 12 C40 18 28 30 25 50" stroke="#1565C0" stroke-width="2" stroke-linecap="round" opacity="0.7"/>
+          <path d="M50 12 C60 18 72 30 75 50" stroke="#1565C0" stroke-width="2" stroke-linecap="round" opacity="0.7"/>
+          <path d="M20 60 Q50 85 80 60" stroke="#1565C0" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+          <rect x="42" y="44" width="32" height="22" rx="3" fill="#29B6F6" stroke="#0288D1" stroke-width="1.5"/>
+          <line x1="53" y1="44" x2="53" y2="66" stroke="white" stroke-width="1.2" opacity="0.8"/>
+          <line x1="63" y1="44" x2="63" y2="66" stroke="white" stroke-width="1.2" opacity="0.8"/>
+          <line x1="42" y1="53" x2="74" y2="53" stroke="white" stroke-width="1.2" opacity="0.8"/>
+          <path d="M38 48 L34 38 L28 38" stroke="#0288D1" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+          <circle cx="50" cy="72" r="4" fill="#0288D1"/>
+          <circle cx="66" cy="72" r="4" fill="#0288D1"/>
+          <circle cx="74" cy="44" r="7" fill="#F44336"/>
+          <text x="74" y="48" text-anchor="middle" fill="white" font-size="8" font-weight="bold">1</text>
+        </svg>
+        <span class="font-display font-extrabold text-lg tracking-tight text-slate-900">Blue<span class="text-brand-500">Shell</span></span>
+      </a>
+      <div id="search-wrap" class="hidden md:block relative flex-1 max-w-md">
+        <svg class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <input id="global-search" type="text" placeholder="Search Products..." autocomplete="off" class="w-full pl-9 pr-3 py-2.5 rounded-xl bg-slate-100 border border-transparent focus:bg-white focus:border-brand-400 focus:outline-none text-sm transition" />
+        <div id="search-suggestions" class="hidden absolute mt-2 w-full bg-white rounded-xl border border-slate-200 shadow-xl overflow-hidden z-50"></div>
+      </div>
+      <div class="flex items-center gap-1 shrink-0">
+        <a href="account.html" class="hidden sm:flex items-center gap-1.5 px-3 py-2 rounded-lg hover:bg-slate-100 text-sm font-medium text-slate-700">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21a8 8 0 1 0-16 0"/><circle cx="12" cy="7" r="4"/></svg>
+          Account
+        </a>
+        <a href="account.html#wishlist" class="relative flex items-center p-2.5 rounded-lg hover:bg-slate-100">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7.5-4.6-10-9.1C.6 8.3 2.4 4.5 6 4c2.1-.3 3.9.8 6 3.1C14.1 4.8 15.9 3.7 18 4c3.6.5 5.4 4.3 4 7.9C19.5 16.4 12 21 12 21z"/></svg>
+          <span class="wishlist-count hidden absolute -top-0.5 -right-0.5 bg-brand-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center px-1">0</span>
+        </a>
+        <a href="account.html#cart" class="relative flex items-center p-2.5 rounded-lg hover:bg-slate-100">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.7 13.4a2 2 0 0 0 2 1.6h9.7a2 2 0 0 0 2-1.6L23 6H6"/></svg>
+          <span class="cart-count hidden absolute -top-0.5 -right-0.5 bg-brand-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center px-1">0</span>
+        </a>
+        <button id="mobile-menu-toggle" class="lg:hidden p-2.5 rounded-lg hover:bg-slate-100">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+        </button>
+      </div>
+    </div>
+    <nav class="hidden lg:flex items-center gap-7 h-12 border-t border-slate-100 text-sm font-medium">
+      <a href="index.html"        class="text-slate-700 hover:text-brand-600 transition">Home</a>
+      <a href="shop.html"         class="text-slate-700 hover:text-brand-600 transition">Shop</a>
+      <div class="relative group">
+        <button class="flex items-center gap-1 text-slate-700 hover:text-brand-600 transition">Categories
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <div class="absolute left-0 top-full pt-2 hidden group-hover:block z-40">
+          <div class="bg-white rounded-xl border border-slate-200 shadow-xl py-2 w-44">
+            <a href="categories.html?cat=Men"         class="block px-4 py-2 text-sm hover:bg-brand-50 hover:text-brand-600">Men</a>
+            <a href="categories.html?cat=Women"       class="block px-4 py-2 text-sm hover:bg-brand-50 hover:text-brand-600">Women</a>
+            <a href="categories.html?cat=Shoes"       class="block px-4 py-2 text-sm hover:bg-brand-50 hover:text-brand-600">Shoes</a>
+            <a href="categories.html?cat=Electronics" class="block px-4 py-2 text-sm hover:bg-brand-50 hover:text-brand-600">Electronics</a>
+            <a href="categories.html?cat=Accessories" class="block px-4 py-2 text-sm hover:bg-brand-50 hover:text-brand-600">Accessories</a>
+            <a href="categories.html?cat=Beauty"      class="block px-4 py-2 text-sm hover:bg-brand-50 hover:text-brand-600">Beauty</a>
+            <a href="categories.html?cat=Home"        class="block px-4 py-2 text-sm hover:bg-brand-50 hover:text-brand-600">Home</a>
+            <a href="categories.html?cat=Sports"      class="block px-4 py-2 text-sm hover:bg-brand-50 hover:text-brand-600">Sports</a>
+          </div>
+        </div>
+      </div>
+      <a href="new-arrivals.html" class="text-slate-700 hover:text-brand-600 transition">New Arrivals</a>
+      <a href="best-sellers.html" class="text-slate-700 hover:text-brand-600 transition">Best Sellers</a>
+      <a href="deals.html"        class="text-slate-700 hover:text-brand-600 transition">Deals</a>
+      <a href="about.html"        class="text-brand-600 font-semibold">About</a>
+      <a href="contact.html"      class="text-slate-700 hover:text-brand-600 transition">Contact</a>
+    </nav>
+  </div>
+</header>
+
+<!-- Mobile Menu -->
+<div id="mobile-menu" class="hidden fixed inset-0 z-[60] bg-black/40">
+  <div class="absolute right-0 top-0 h-full w-72 bg-white shadow-2xl p-6 flex flex-col gap-4 overflow-y-auto">
+    <div class="flex items-center justify-between mb-2">
+      <span class="font-display font-bold text-lg">Menu</span>
+      <button id="mobile-menu-close" class="p-2 rounded-lg hover:bg-slate-100">✕</button>
+    </div>
+    <a href="index.html"        class="py-2 text-slate-700 font-medium border-b border-slate-100">Home</a>
+    <a href="shop.html"         class="py-2 text-slate-700 font-medium border-b border-slate-100">Shop</a>
+    <a href="categories.html"   class="py-2 text-slate-700 font-medium border-b border-slate-100">Categories</a>
+    <a href="new-arrivals.html" class="py-2 text-slate-700 font-medium border-b border-slate-100">New Arrivals</a>
+    <a href="best-sellers.html" class="py-2 text-slate-700 font-medium border-b border-slate-100">Best Sellers</a>
+    <a href="deals.html"        class="py-2 text-slate-700 font-medium border-b border-slate-100">Deals</a>
+    <a href="about.html"        class="py-2 text-brand-600 font-semibold border-b border-slate-100">About</a>
+    <a href="contact.html"      class="py-2 text-slate-700 font-medium border-b border-slate-100">Contact</a>
+    <a href="account.html"      class="py-2 text-slate-700 font-medium">Account</a>
+  </div>
+</div>
+
+<main>
+  <!-- Hero -->
+  <section class="relative overflow-hidden py-24 min-h-[300px] flex items-center">
+    <!-- Background image -->
+    <div class="absolute inset-0">
+      <img src="https://images.unsplash.com/photo-1497366216548-37526070297c?w=1400&q=90&fit=crop" alt="" class="w-full h-full object-cover" />
+      <div class="absolute inset-0 bg-gradient-to-br from-brand-950/95 via-brand-800/82 to-brand-600/50"></div>
+    </div>
+    <!-- Content -->
+    <div class="relative z-10 mx-auto w-full max-w-[1440px] px-6 lg:px-10 text-center">
+      <h1 class="font-display text-4xl sm:text-5xl font-extrabold text-white mb-4" style="text-shadow:0 2px 20px rgba(0,0,0,0.75)">About BlueShell</h1>
+      <p class="text-slate-100 text-base max-w-xl mx-auto leading-relaxed font-semibold inline-block bg-black/30 backdrop-blur-sm px-4 py-2 rounded-xl" style="text-shadow:0 1px 4px rgba(0,0,0,0.9)">
+        We believe everyday products should feel extraordinary. BlueShell is where thoughtful design meets accessible luxury.
+      </p>
+    </div>
+  </section>
+
+  <!-- Story -->
+  <section class="py-20">
+    <div class="mx-auto w-full max-w-[1440px] px-6 lg:px-10 grid grid-cols-1 lg:grid-cols-2 gap-14 items-center">
+      <div>
+        <span class="inline-block px-3 py-1 rounded-full bg-brand-100 text-brand-700 text-xs font-semibold mb-5">Our Story</span>
+        <h2 class="font-display text-3xl font-bold text-slate-900 mb-5 leading-snug">Built for the everyday, designed for the long run</h2>
+        <p class="text-slate-600 leading-relaxed mb-4">
+          BlueShell started in 2021 with a simple idea: that the products you use every day should bring you genuine joy, not just function. We set out to curate a range that sits at the intersection of quality, design, and honest value.
+        </p>
+        <p class="text-slate-600 leading-relaxed mb-4">
+          From smart electronics to refined fashion, every item in our store is selected by our team for materials, durability, and the kind of finish that makes you reach for it first.
+        </p>
+        <p class="text-slate-600 leading-relaxed">
+          Based in India, we ship across the country with fast, reliable delivery and a return policy built around trust.
+        </p>
+      </div>
+      <div class="rounded-3xl overflow-hidden aspect-video shadow-2xl">
+        <img src="https://images.unsplash.com/photo-1497366216548-37526070297c?w=900&q=85&fit=crop" alt="BlueShell team workspace" class="w-full h-full object-cover"/>
+      </div>
+    </div>
+  </section>
+
+  <!-- Values -->
+  <section class="py-16 bg-white">
+    <div class="mx-auto w-full max-w-[1440px] px-6 lg:px-10">
+      <h2 class="font-display text-2xl sm:text-3xl font-bold text-slate-900 mb-10 text-center">What We Stand For</h2>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div class="flex flex-col gap-3 p-6 rounded-2xl border border-slate-100 hover:shadow-md transition">
+          <div class="w-12 h-12 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center text-2xl">✦</div>
+          <p class="font-semibold text-slate-900">Curated Quality</p>
+          <p class="text-sm text-slate-500 leading-relaxed">Every product earns its place. We test and review before anything reaches our shelves.</p>
+        </div>
+        <div class="flex flex-col gap-3 p-6 rounded-2xl border border-slate-100 hover:shadow-md transition">
+          <div class="w-12 h-12 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center text-2xl">💚</div>
+          <p class="font-semibold text-slate-900">Sustainable Sourcing</p>
+          <p class="text-sm text-slate-500 leading-relaxed">We prioritise partners who care about materials, labour, and environmental impact.</p>
+        </div>
+        <div class="flex flex-col gap-3 p-6 rounded-2xl border border-slate-100 hover:shadow-md transition">
+          <div class="w-12 h-12 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center text-2xl">🤝</div>
+          <p class="font-semibold text-slate-900">Honest Pricing</p>
+          <p class="text-sm text-slate-500 leading-relaxed">No inflated MRPs. What you see is fair market value with genuine discounts applied.</p>
+        </div>
+        <div class="flex flex-col gap-3 p-6 rounded-2xl border border-slate-100 hover:shadow-md transition">
+          <div class="w-12 h-12 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center text-2xl">💬</div>
+          <p class="font-semibold text-slate-900">Customer First</p>
+          <p class="text-sm text-slate-500 leading-relaxed">Easy returns, real support, and a checkout experience built around your confidence.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Stats -->
+  <section class="py-16">
+    <div class="mx-auto w-full max-w-[1440px] px-6 lg:px-10">
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-6 text-center">
+        <div class="bg-white rounded-2xl border border-slate-200 p-8">
+          <p class="font-display text-4xl font-extrabold text-brand-600 mb-1">50K+</p>
+          <p class="text-sm text-slate-500 font-medium">Happy Customers</p>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-8">
+          <p class="font-display text-4xl font-extrabold text-brand-600 mb-1">200+</p>
+          <p class="text-sm text-slate-500 font-medium">Premium Products</p>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-8">
+          <p class="font-display text-4xl font-extrabold text-brand-600 mb-1">4.8★</p>
+          <p class="text-sm text-slate-500 font-medium">Average Rating</p>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-8">
+          <p class="font-display text-4xl font-extrabold text-brand-600 mb-1">7-Day</p>
+          <p class="text-sm text-slate-500 font-medium">Easy Returns</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Team -->
+  <section class="py-16 bg-white">
+    <div class="mx-auto w-full max-w-[1440px] px-6 lg:px-10">
+      <h2 class="font-display text-2xl sm:text-3xl font-bold text-slate-900 mb-10 text-center">The Team Behind BlueShell</h2>
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-8 max-w-4xl mx-auto">
+        <div class="flex flex-col items-center gap-3 text-center">
+          <div class="w-28 h-28 rounded-full overflow-hidden border-4 border-brand-200 shadow-lg">
+            <img src="images/team/hariharan.png" alt="Hariharan" class="w-full h-full object-cover"/>
+          </div>
+          <p class="font-semibold text-slate-900">Hariharan</p>
+        </div>
+        <div class="flex flex-col items-center gap-3 text-center">
+          <div class="w-28 h-28 rounded-full overflow-hidden border-4 border-brand-200 shadow-lg">
+            <img src="images/team/kaviarasu.png" alt="Kaviarasu" class="w-full h-full object-cover object-top"/>
+          </div>
+          <p class="font-semibold text-slate-900">Kaviarasu</p>
+        </div>
+        <div class="flex flex-col items-center gap-3 text-center">
+          <div class="w-28 h-28 rounded-full overflow-hidden border-4 border-brand-200 shadow-lg">
+            <img src="images/team/danush.png" alt="Danush Kumar" class="w-full h-full object-cover object-top"/>
+          </div>
+          <p class="font-semibold text-slate-900">Danush Kumar</p>
+        </div>
+        <div class="flex flex-col items-center gap-3 text-center">
+          <div class="w-28 h-28 rounded-full overflow-hidden border-4 border-brand-200 shadow-lg">
+            <img src="images/team/dhanush.png" alt="Dhanush" class="w-full h-full object-cover object-top"/>
+          </div>
+          <p class="font-semibold text-slate-900">Dhanush</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CTA -->
+  <section class="py-16">
+    <div class="mx-auto w-full max-w-[1440px] px-6 lg:px-10">
+      <div class="rounded-3xl bg-gradient-to-r from-brand-600 to-brand-700 p-10 text-center">
+        <h2 class="font-display text-2xl sm:text-3xl font-bold text-white mb-3">Ready to explore the collection?</h2>
+        <p class="text-brand-100 text-sm mb-7">Premium products, trusted service, delivered to your door.</p>
+        <a href="shop.html" class="inline-block bg-white text-brand-700 font-semibold px-8 py-3.5 rounded-xl hover:bg-brand-50 transition">Shop Now</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- Footer -->
+<footer class="bg-slate-900 text-slate-300 py-14 mt-6">
+  <div class="mx-auto w-full max-w-[1440px] px-6 lg:px-10 grid grid-cols-2 sm:grid-cols-4 gap-8 text-sm">
+    <div class="col-span-2 sm:col-span-1">
+      <p class="font-display font-bold text-white text-lg mb-3">BlueShell</p>
+      <p class="text-slate-400 text-sm leading-relaxed">Premium everyday essentials, curated for modern living.</p>
+    </div>
+    <div>
+      <p class="font-semibold text-white mb-3">Shop</p>
+      <ul class="flex flex-col gap-2 text-slate-400">
+        <li><a href="shop.html"         class="hover:text-white">All Products</a></li>
+        <li><a href="new-arrivals.html" class="hover:text-white">New Arrivals</a></li>
+        <li><a href="best-sellers.html" class="hover:text-white">Best Sellers</a></li>
+        <li><a href="deals.html"        class="hover:text-white">Deals</a></li>
+      </ul>
+    </div>
+    <div>
+      <p class="font-semibold text-white mb-3">Support</p>
+      <ul class="flex flex-col gap-2 text-slate-400">
+        <li><a href="account.html#orders" class="hover:text-white">Track Order</a></li>
+        <li><a href="contact.html"        class="hover:text-white">Returns</a></li>
+        <li><a href="contact.html"        class="hover:text-white">Contact Us</a></li>
+      </ul>
+    </div>
+    <div>
+      <p class="font-semibold text-white mb-3">Company</p>
+      <ul class="flex flex-col gap-2 text-slate-400">
+        <li><a href="about.html"   class="hover:text-white">About</a></li>
+        <li><a href="contact.html" class="hover:text-white">Contact</a></li>
+      </ul>
+    </div>
+  </div>
+  <p class="text-center text-slate-500 text-xs mt-10">© 2026 BlueShell. All rights reserved.</p>
+</footer>
+
+<script src="shared.js"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", () => {
+    initSharedEvents();
+  });
+</script>
+</body>
+</html>
