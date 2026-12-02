@@ -47,3 +47,22 @@ test("JWT_EXPIRES_IN defaults to 7d and rejects garbage", () => {
   process.env.JWT_EXPIRES_IN = "abc";
   expect(() => config.jwtExpiresIn).toThrow(/timespan/);
 });
+
+test.each(["0", "0d"])("JWT_EXPIRES_IN rejects non-positive %p", (value) => {
+  process.env.JWT_EXPIRES_IN = value;
+  expect(() => config.jwtExpiresIn).toThrow(/timespan/);
+});
+
+test("validate throws when configuration is invalid", () => {
+  process.env.JWT_SECRET = "short";
+  expect(() => config.validate()).toThrow(/at least 32 characters/);
+});
+
+test("validate passes with good configuration and checks expiry too", () => {
+  process.env.JWT_SECRET = "x".repeat(48);
+  process.env.MONGO_URI = "mongodb://127.0.0.1:27017/x";
+  delete process.env.JWT_EXPIRES_IN;
+  expect(() => config.validate()).not.toThrow();
+  process.env.JWT_EXPIRES_IN = "0";
+  expect(() => config.validate()).toThrow(/timespan/);
+});

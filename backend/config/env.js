@@ -27,16 +27,18 @@ const config = {
   },
   get jwtExpiresIn() {
     const value = process.env.JWT_EXPIRES_IN || "7d";
-    if (/^\d+$/.test(value)) return Number(value); /* plain digits = seconds */
-    if (!/^\d+\s*[smhdwy]$/i.test(value)) {
+    if (/^[1-9]\d*$/.test(value)) return Number(value); /* plain digits = seconds */
+    if (!/^[1-9]\d*\s*[smhdwy]$/i.test(value)) {
       throw new Error("JWT_EXPIRES_IN must be a number of seconds or a timespan like 7d");
     }
     return value;
   },
 
-  /* Read every required value once so startup fails fast */
+  /* Read every required value once so startup fails fast (throws on bad config) */
   validate() {
-    return Boolean(config.mongoUri && config.jwtSecret && config.jwtExpiresIn);
+    void config.mongoUri;
+    void config.jwtSecret;
+    void config.jwtExpiresIn;
   },
 };
 
