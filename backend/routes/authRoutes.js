@@ -82,25 +82,25 @@ router.put("/profile", authenticate, async (req, res) => {
   const { name, phone, address, password, currentPassword } = req.body;
   const bad = (message) => res.status(400).json({ success: false, message });
 
-  /* ── Validate first: nothing is changed unless the whole request is valid ── */
-  if (name !== undefined && (typeof name !== "string" || !name.trim())) return bad("Name must be a non-empty string");
-  if (phone !== undefined && typeof phone !== "string") return bad("Phone must be a string");
-  if (address !== undefined) {
-    const fields = ["street", "city", "state", "pincode"];
-    const isPlainObject = address !== null && typeof address === "object" && !Array.isArray(address);
-    if (!isPlainObject || fields.some((f) => address[f] !== undefined && typeof address[f] !== "string")) {
-      return bad("Address fields must be strings");
-    }
-  }
-  if (password !== undefined) {
-    if (typeof password !== "string" || password.length < 6) return bad("Password must be at least 6 characters");
-    /* 400, not 401: a mistyped current password must not end the session */
-    if (typeof currentPassword !== "string" || !(await req.user.matchPassword(currentPassword))) {
-      return bad("Current password is incorrect");
-    }
-  }
-
   try {
+    /* ── Validate first: nothing is changed unless the whole request is valid ── */
+    if (name !== undefined && (typeof name !== "string" || !name.trim())) return bad("Name must be a non-empty string");
+    if (phone !== undefined && typeof phone !== "string") return bad("Phone must be a string");
+    if (address !== undefined) {
+      const fields = ["street", "city", "state", "pincode"];
+      const isPlainObject = address !== null && typeof address === "object" && !Array.isArray(address);
+      if (!isPlainObject || fields.some((f) => address[f] !== undefined && typeof address[f] !== "string")) {
+        return bad("Address fields must be strings");
+      }
+    }
+    if (password !== undefined) {
+      if (typeof password !== "string" || password.length < 6) return bad("Password must be a string of at least 6 characters");
+      /* 400, not 401: a mistyped current password must not end the session */
+      if (typeof currentPassword !== "string" || !(await req.user.matchPassword(currentPassword))) {
+        return bad("Current password is incorrect");
+      }
+    }
+
     const user = req.user;
     if (name !== undefined) user.name = name;
     if (phone !== undefined) user.phone = phone;

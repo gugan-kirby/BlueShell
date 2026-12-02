@@ -26,6 +26,11 @@ test("password cannot be changed through update queries", async () => {
   const { user } = await createUser();
   await expect(User.findByIdAndUpdate(user._id, { password: "plain" })).rejects.toThrow(/save\(\)/);
   await expect(User.updateOne({ _id: user._id }, { $set: { password: "plain" } })).rejects.toThrow(/save\(\)/);
+  await expect(User.replaceOne({ _id: user._id }, { name: "x", email: "x@x.com", password: "plain" })).rejects.toThrow(/save\(\)/);
+  await expect(User.updateOne({ _id: user._id }, [{ $set: { password: "plain" } }])).rejects.toThrow(/save\(\)/);
+  await expect(User.updateOne({ _id: user._id }, { $unset: { password: "" } })).rejects.toThrow(/save\(\)/);
+  await User.updateOne({ _id: user._id }, { $set: { name: "ok" } });
+  expect((await User.findById(user._id)).name).toBe("ok");
 });
 
 test("signToken refuses a user document without a numeric tokenVersion", () => {

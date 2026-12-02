@@ -29,13 +29,21 @@ userSchema.set("toJSON", {
   },
 });
 
-/* ── Passwords change only via save(): hashing + tokenVersion bump live in pre-save ── */
-userSchema.pre(["findOneAndUpdate", "updateOne", "updateMany"], function () {
-  const update = this.getUpdate() || {};
-  if ("password" in update || "password" in (update.$set || {})) {
-    throw new Error("Use save() to change passwords");
+/* ── Passwords change only via save(): hashing + tokenVersion bump live in pre-save ──
+   Rejects pipeline updates and any top-level / $set / $setOnInsert / $unset / $rename
+   mention of password. Replace queries are covered too.
+   best-effort guard; never write passwords except via save() */
+userSchema.pre(
+  ["findOneAndUpdate", "updateOne", "updateMany", "replaceOne", "findOneAndReplace"],
+  function () {
+    const update = this.getUpdate() || {};
+    const touchesPassword =
+      Array.isArray(update) ||
+      "password" in update ||
+      ["$set", "$setOnInsert", "$unset", "$rename"].some((op) => update[op] && "password" in update[op]);
+    if (touchesPassword) throw new Error("Use save() to change passwords");
   }
-});
+);
 
 /* Passwords are ALWAYS hashed — never stored in plain text */
 userSchema.pre("save", async function (next) {

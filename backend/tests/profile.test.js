@@ -42,6 +42,16 @@ describe("PUT /api/auth/profile", () => {
     expect(res.status).toBe(400);
   });
 
+  test("non-string password is rejected with a clear message", async () => {
+    const me = await createUser();
+    const res = await request(app)
+      .put("/api/auth/profile")
+      .set(auth(me.token))
+      .send({ password: 12345678, currentPassword: TEST_PASSWORD });
+    expect(res.status).toBe(400);
+    expect(res.body.message).toMatch(/string of at least 6/);
+  });
+
   test("wrong current password changes nothing (no partial update, old token still valid)", async () => {
     const me = await createUser({ name: "Original" });
     const res = await request(app)
