@@ -5,9 +5,12 @@ const Order                             = require("../models/Order");
 const Payment                           = require("../models/Payment");
 const Cart                              = require("../models/Cart");
 const { createUser, createAdmin, auth } = require("./helpers");
+const { useFakeRazorpay }               = require("./fakeRazorpay");
 
 const address = { name: "A", phone: "9876543210", street: "S", city: "C", state: "TN", pincode: "600001" };
 const MINUTE  = 60 * 1000;
+
+useFakeRazorpay(); /* Online orders need Razorpay configured; never a real client */
 
 async function fillCart(session) {
   const product = await Product.create({ name: "Mug", category: "Home", price: 300, image: "mug" });
@@ -59,6 +62,21 @@ describe("placing orders", () => {
     expect(String(payment.transactionId ?? "")).not.toMatch(/^TXN/);
     /* the cart was claimed by the order */
     expect(await Cart.findOne({ user: String(me.user._id) })).toBeNull();
+  });
+
+  test("Online is refused (503) while Razorpay is not configured, before the cart is touched", async () => {
+    delete process.env.RAZORPAY_KEY_ID;
+    delete process.env.RAZORPAY_KEY_SECRET;
+    const me = await createUser();
+    await fillCart(me);
+    const res = await place(me, "Online");
+    expect(res.status).toBe(503);
+    expect(res.body).toEqual({ success: false, message: "Online payment is not available" });
+    expect(await Order.countDocuments()).toBe(0);
+    expect(await Payment.countDocuments()).toBe(0);
+    expect((await Cart.findOne({ user: String(me.user._id) })).items).toHaveLength(1);
+    /* COD still works */
+    expect((await place(me, "COD")).status).toBe(201);
   });
 
   test("COD order is unchanged: Pending, no expiry, no provider", async () => {
@@ -157,15 +175,54 @@ describe("cancelling Online orders", () => {
   });
 });
 
-describe("admin delivery", () => {
-  const deliver = (token, id) => request(app).patch(`/api/orders/${id}/status`).set(auth(token)).send({ status: "Delivered" });
+describe("admin order status", () => {
+  const setStatus = (token, id, status) => request(app).patch(`/api/orders/${id}/status`).set(auth(token)).send({ status });
+  const deliver = (token, id) => setStatus(token, id, "Delivered");
 
-  test("delivering an unpaid Online order does not mark it paid", async () => {
+  test.each(["Pending", "Confirmed", "Processing", "Shipped", "Out for Delivery", "Delivered"])(
+    "an unpaid Online order cannot be moved to %s (409)", async (status) => {
+      const owner = await createUser();
+      const admin = await createAdmin();
+      const order = await placeOrder(owner, "Online");
+      const res = await setStatus(admin.token, order._id, status);
+      expect(res.status).toBe(409);
+      expect(res.body.message).toBe("Online order is not paid");
+      const stored = await Order.findById(order._id);
+      expect(stored.status).toBe("Pending");
+      expect(stored.paymentStatus).toBe("Pending");
+    });
+
+  test("an unpaid Online order can be cancelled", async () => {
     const owner = await createUser();
     const admin = await createAdmin();
     const order = await placeOrder(owner, "Online");
+    expect((await setStatus(admin.token, order._id, "Cancelled")).status).toBe(200);
+    expect((await Order.findById(order._id)).paymentStatus).toBe("Failed");
+  });
+
+  test("a paid Online order moves through fulfilment as before", async () => {
+    const owner = await createUser();
+    const admin = await createAdmin();
+    const order = await placeOrder(owner, "Online");
+    await Order.updateOne({ _id: order._id }, { paymentStatus: "Success", status: "Confirmed" });
+    expect((await setStatus(admin.token, order._id, "Shipped")).status).toBe(200);
     expect((await deliver(admin.token, order._id)).status).toBe(200);
-    expect((await Order.findById(order._id)).paymentStatus).toBe("Pending");
+    const stored = await Order.findById(order._id);
+    expect(stored.status).toBe("Delivered");
+    expect(stored.paymentStatus).toBe("Success");
+  });
+
+  test.each(["COD", "Online"])("a Cancelled %s order cannot change status (409)", async (method) => {
+    const owner = await createUser();
+    const admin = await createAdmin();
+    const order = await placeOrder(owner, method);
+    expect((await setStatus(admin.token, order._id, "Cancelled")).status).toBe(200);
+    for (const status of ["Pending", "Confirmed", "Delivered", "Cancelled"]) {
+      const res = await setStatus(admin.token, order._id, status);
+      expect(res.status).toBe(409);
+      expect(res.body.message).toBe("Order is already cancelled");
+    }
+    expect((await Order.findById(order._id)).status).toBe("Cancelled");
   });
 
   test("delivering a COD order still marks it paid", async () => {
@@ -174,5 +231,54 @@ describe("admin delivery", () => {
     const order = await placeOrder(owner, "COD");
     expect((await deliver(admin.token, order._id)).status).toBe(200);
     expect((await Order.findById(order._id)).paymentStatus).toBe("Success");
+  });
+});
+
+describe("server errors do not leak internals", () => {
+  beforeEach(() => jest.spyOn(console, "error").mockImplementation(() => {}));
+
+  test("order routes answer a generic 500", async () => {
+    const me = await createUser();
+    jest.spyOn(Order, "find").mockImplementationOnce(() => { throw new Error("secret internals"); });
+    const res = await request(app).get(`/api/orders/user/${me.user._id}`).set(auth(me.token));
+    expect(res.status).toBe(500);
+    expect(res.body).toEqual({ success: false, message: "Internal server error" });
+  });
+
+  test("a failed checkout answers a generic 500 and restores the cart", async () => {
+    const me = await createUser();
+    await fillCart(me);
+    jest.spyOn(Order, "create").mockImplementationOnce(async () => { throw new Error("secret internals"); });
+    const res = await place(me, "COD");
+    expect(res.status).toBe(500);
+    expect(res.body.message).toBe("Internal server error");
+    expect((await Cart.findOne({ user: String(me.user._id) })).items).toHaveLength(1);
+  });
+
+  test("payment routes answer a generic 500", async () => {
+    const admin = await createAdmin();
+    jest.spyOn(Payment, "find").mockImplementationOnce(() => { throw new Error("secret internals"); });
+    const res = await request(app).get("/api/payments/all").set(auth(admin.token));
+    expect(res.status).toBe(500);
+    expect(JSON.stringify(res.body)).not.toContain("secret internals");
+  });
+
+  test("a malformed order id is a 404, not a 500", async () => {
+    const admin = await createAdmin();
+    expect((await request(app).patch("/api/orders/not-an-id/status").set(auth(admin.token)).send({ status: "Shipped" })).status).toBe(404);
+  });
+
+  test("the global handler hides 500 messages but keeps client-error messages", async () => {
+    const User = require("../models/User");
+    const me = await createUser();
+    jest.spyOn(User, "findById").mockImplementationOnce(() => { throw new Error("secret internals"); });
+    const res = await request(app).get("/api/auth/profile").set(auth(me.token));
+    expect(res.status).toBe(500);
+    expect(res.body).toEqual({ success: false, message: "Internal server error" });
+
+    const bad = await request(app).post("/api/orders").set("Content-Type", "application/json").send("{ not json");
+    expect(bad.status).toBe(400);
+    expect(bad.body.success).toBe(false);
+    expect(bad.body.message).not.toBe("Internal server error");
   });
 });

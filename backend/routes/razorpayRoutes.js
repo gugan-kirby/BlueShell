@@ -44,9 +44,11 @@ router.post("/order", authenticate, async (req, res) => {
     let order = await ownOnlineOrder(req);
     if (!order) return fail(res, 404, "Order not found");
     if (order.paymentMethod !== "Online") return fail(res, 400, "This order is not an online payment order");
-    order = await expireIfDue(order);
+    order = await expireIfDue(order); /* cancels only once the window and its grace period have passed */
     if (order.status === "Cancelled") return fail(res, 409, "This order has expired or was cancelled");
     if (order.paymentStatus !== "Pending") return fail(res, 409, "This order is already paid");
+    /* No new popup after the window; the order itself waits out the grace period for in-flight payments */
+    if (order.paymentExpiresAt && order.paymentExpiresAt <= new Date()) return fail(res, 409, "Payment window has closed");
 
     const payment = await Payment.findOne({ order: order._id, provider: "razorpay" });
     if (!payment) return fail(res, 409, "Payment record missing; contact support");
@@ -85,7 +87,7 @@ router.post("/verify", authenticate, async (req, res) => {
     if (![rOrder, rPay, sig].every((v) => typeof v === "string" && v.length > 0 && v.length <= 200)) {
       return fail(res, 400, "Missing payment details");
     }
-    let order = await ownOnlineOrder(req);
+    const order = await ownOnlineOrder(req);
     if (!order || order.paymentMethod !== "Online") return fail(res, 404, "Order not found");
     const payment = await Payment.findOne({ order: order._id, provider: "razorpay" });
     if (!payment?.razorpayOrderId || payment.razorpayOrderId !== rOrder) return fail(res, 400, "Payment does not belong to this order");
@@ -93,14 +95,15 @@ router.post("/verify", authenticate, async (req, res) => {
       return fail(res, 400, "Payment verification failed");
     }
 
-    order = await expireIfDue(order);
+    /* No expiry check here: a payment captured at the deadline must still apply. markPaid's conditional
+       update refunds it only if the order was really cancelled (sweep after the grace period, or admin). */
     const rzpPayment = await rzp.fetchPayment(rPay);
     const { outcome, order: result } = await markPaid(order._id, rzpPayment);
 
     if (outcome === "paid" || outcome === "already_paid") return res.json({ success: true, message: "Payment successful", data: result });
     if (outcome === "processing") return res.status(202).json({ success: true, message: "Payment processing", data: result });
     if (outcome === "refunded") return fail(res, 409, "Order expired; payment refunded");
-    if (outcome === "refund_failed") return fail(res, 409, "Order expired; a refund will be issued");
+    if (outcome === "refund_failed" || outcome === "refund_pending") return fail(res, 409, "Order expired; a refund will be issued");
     console.warn(`Verify: Razorpay payment ${rPay} does not match order ${order._id}`);
     return fail(res, 400, "Payment could not be verified");
   } catch (err) {
@@ -134,7 +137,8 @@ webhookRouter.post("/", async (req, res) => {
       } else {
         /* Re-fetch so the decision rests on Razorpay's current view, not only the event payload */
         const { outcome } = await markPaid(payment.order, await rzp.fetchPayment(String(entity.id)));
-        if (outcome === "refund_failed") throw new Error(`refund pending for ${entity.id}`); /* retry later */
+        /* A refund not yet confirmed must be retried: answer 500 so Razorpay redelivers */
+        if (outcome === "refund_failed" || outcome === "refund_pending") throw new Error(`refund not confirmed for ${entity.id}`);
         if (outcome === "mismatch") console.warn(`Webhook ${body.event}: payment ${entity.id} does not match order ${payment.order}`);
       }
     }

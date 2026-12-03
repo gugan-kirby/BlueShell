@@ -11,6 +11,10 @@ function getClient() {
   if (testClient) return testClient;
   const { keyId, keySecret, enabled } = config.razorpay;
   if (!enabled) throw Object.assign(new Error("Razorpay is not configured"), { code: "RAZORPAY_DISABLED" });
+  /* Safety net: tests must inject a fake (setClientForTests) and never reach the real gateway */
+  if (process.env.NODE_ENV === "test") {
+    throw Object.assign(new Error("Real Razorpay client is disabled in tests; use setClientForTests"), { code: "RAZORPAY_TEST_NO_CLIENT" });
+  }
   if (!client) client = new Razorpay({ key_id: keyId, key_secret: keySecret });
   return client;
 }
@@ -48,10 +52,12 @@ async function createOrder({ amountPaise, receipt, notes }) {
   return getClient().orders.create({ amount: amountPaise, currency: "INR", receipt, notes });
 }
 async function fetchPayment(paymentId)  { return getClient().payments.fetch(paymentId); }
+/* All payment attempts on a Razorpay order: { entity: "collection", count, items: [...] } */
+async function fetchOrderPayments(razorpayOrderId) { return getClient().orders.fetchPayments(razorpayOrderId); }
 async function refundPayment(paymentId) { return getClient().payments.refund(paymentId, {}); }
 
 module.exports = {
-  createOrder, fetchPayment, refundPayment,
+  createOrder, fetchPayment, fetchOrderPayments, refundPayment,
   verifyPaymentSignature, verifyWebhookSignature,
   setClientForTests,
 };

@@ -9,6 +9,8 @@ const { isObjectId }                    = require("../utils/ids");
 const { discountFor }                   = require("../utils/pricing");
 const { restoreCart }                   = require("../utils/cart");
 const { ONLINE_PAYMENT_WINDOW_MS }      = require("../config/payments");
+const { sendError }                     = require("../utils/http");
+const config                            = require("../config/env");
 
 const router = express.Router();
 
@@ -44,6 +46,10 @@ router.post("/", authenticate, async (req, res) => {
     }
     if (!NEW_ORDER_METHODS.includes(paymentMethod)) {
       return res.status(400).json({ success: false, message: `paymentMethod must be one of: ${NEW_ORDER_METHODS.join(", ")}` });
+    }
+    /* Checked before the cart is claimed: an Online order nobody can pay would strand the cart */
+    if (paymentMethod === "Online" && !config.razorpay.enabled) {
+      return res.status(503).json({ success: false, message: "Online payment is not available" });
     }
     const missing = ADDRESS_FIELDS.filter((f) => typeof shippingAddress[f] !== "string" || !shippingAddress[f].trim());
     if (missing.length) {
@@ -126,7 +132,7 @@ router.post("/", authenticate, async (req, res) => {
     }
     res.status(201).json({ success: true, message: "Order placed successfully", data: order });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    sendError(res, err);
   }
 });
 
@@ -140,7 +146,7 @@ router.get("/user/:userId", authenticate, requireSelfOrAdmin("userId"), async (r
       .populate("orderItems.product", "name image");
     res.json({ success: true, message: "User orders loaded", data: orders });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    sendError(res, err);
   }
 });
 
@@ -152,7 +158,7 @@ router.get("/", ...adminOnly, async (req, res) => {
     const orders = await Order.find().populate("user", "name email").sort({ createdAt: -1 });
     res.json({ success: true, message: "Orders loaded", data: orders });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    sendError(res, err);
   }
 });
 
@@ -165,7 +171,7 @@ router.get("/:id", authenticate, async (req, res) => {
     if (!order) return res.status(404).json({ success: false, message: "Order not found" });
     res.json({ success: true, message: "Order loaded", data: order });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    sendError(res, err);
   }
 });
 
@@ -182,6 +188,13 @@ const updateStatus = async (req, res) => {
     }
     const order = await Order.findById(req.params.id);
     if (!order) return res.status(404).json({ success: false, message: "Order not found" });
+    if (order.status === "Cancelled") {
+      return res.status(409).json({ success: false, message: "Order is already cancelled" });
+    }
+    /* An unpaid online order can only be cancelled: it must not be confirmed, shipped or delivered */
+    if (order.paymentMethod === "Online" && order.paymentStatus !== "Success" && status !== "Cancelled") {
+      return res.status(409).json({ success: false, message: "Online order is not paid" });
+    }
 
     const set = { status };
     if (status === "Delivered") {
@@ -206,7 +219,7 @@ const updateStatus = async (req, res) => {
 
     res.json({ success: true, message: `Order marked as ${status}`, data: updated });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    sendError(res, err);
   }
 };
 router.put("/:id/status", ...adminOnly, updateStatus);
@@ -244,7 +257,7 @@ const cancelOrder = async (req, res) => {
 
     res.json({ success: true, message: "Order cancelled", data: cancelled });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    sendError(res, err);
   }
 };
 router.put("/:id/cancel", authenticate, cancelOrder);
@@ -260,7 +273,7 @@ router.delete("/:id", ...adminOnly, async (req, res) => {
     await Payment.deleteMany({ order: order._id });
     res.json({ success: true, message: "Order deleted successfully" });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    sendError(res, err);
   }
 });
 

@@ -12,6 +12,8 @@ const { createUser, createAdmin, auth } = require("./helpers");
 const KEYS = { RAZORPAY_KEY_ID: "rzp_test_abc123", RAZORPAY_KEY_SECRET: "ks_secret", RAZORPAY_WEBHOOK_SECRET: "wh_secret" };
 const address = { name: "A", phone: "9876543210", street: "S", city: "C", state: "TN", pincode: "600001" };
 const MINUTE  = 60 * 1000;
+const GRACE   = 5 * MINUTE;
+const { expireUnpaidOrders } = require("../services/orderPayments");
 
 const saved = {};
 let fake;
@@ -72,11 +74,11 @@ describe("GET /api/payments/razorpay/config", () => {
   });
 
   test("disabled: enabled false and no key; /order and /verify are 503", async () => {
+    const me = await createUser();
+    const order = await placeOrder(me); /* placed while enabled; keys removed afterwards */
     disable();
     const res = await request(app).get("/api/payments/razorpay/config");
     expect(res.body.data).toEqual({ enabled: false, keyId: null });
-    const me = await createUser();
-    const order = await placeOrder(me);
     expect((await createRzpOrder(me, order._id)).status).toBe(503);
     expect((await verify(me, { orderId: order._id, razorpay_order_id: "order_1", razorpay_payment_id: "pay_1", razorpay_signature: "ab" })).status).toBe(503);
     expect(fake.orders.create).not.toHaveBeenCalled();
@@ -132,10 +134,23 @@ describe("POST /api/payments/razorpay/order", () => {
     expect((await createRzpOrder(me, order._id)).status).toBe(409);
   });
 
-  test("an expired order is a 409, and it is cancelled with the cart restored", async () => {
+  test("past the window but within the grace period: 409 'Payment window has closed', order not cancelled", async () => {
     const me = await createUser();
     const order = await placeOrder(me);
     await Order.updateOne({ _id: order._id }, { paymentExpiresAt: new Date(Date.now() - MINUTE) });
+    const res = await createRzpOrder(me, order._id);
+    expect(res.status).toBe(409);
+    expect(res.body.message).toBe("Payment window has closed");
+    const stored = await Order.findById(order._id);
+    expect(stored.status).toBe("Pending");
+    expect(stored.paymentStatus).toBe("Pending");
+    expect(fake.orders.create).not.toHaveBeenCalled();
+  });
+
+  test("past the window and the grace period: 409, and it is cancelled with the cart restored", async () => {
+    const me = await createUser();
+    const order = await placeOrder(me);
+    await Order.updateOne({ _id: order._id }, { paymentExpiresAt: new Date(Date.now() - GRACE - MINUTE) });
     const res = await createRzpOrder(me, order._id);
     expect(res.status).toBe(409);
     const stored = await Order.findById(order._id);
@@ -265,11 +280,23 @@ describe("POST /api/payments/razorpay/verify", () => {
     expect(res.body.data.paymentStatus).toBe("Pending");
   });
 
-  test("an expired order with a captured payment is a 409 and the payment is refunded", async () => {
+  test("a payment made at 29:58 and verified at 30:30 is applied, not refunded", async () => {
     const me = await createUser();
     const opened = await openOrder(me);
     const { body } = checkoutResult(opened);
-    await Order.updateOne({ _id: opened.order._id }, { paymentExpiresAt: new Date(Date.now() - MINUTE) });
+    await Order.updateOne({ _id: opened.order._id }, { paymentExpiresAt: new Date(Date.now() - 30 * 1000) });
+    const res = await verify(me, body);
+    expect(res.status).toBe(200);
+    expect(res.body.data.paymentStatus).toBe("Success");
+    expect(fake.refunds).toHaveLength(0);
+  });
+
+  test("a payment that lands after the sweep cancelled the order is a 409 and is refunded", async () => {
+    const me = await createUser();
+    const opened = await openOrder(me);
+    await Order.updateOne({ _id: opened.order._id }, { paymentExpiresAt: new Date(Date.now() - GRACE - MINUTE) });
+    expect(await expireUnpaidOrders()).toBe(1); /* Razorpay shows no payment yet */
+    const { body } = checkoutResult(opened);
     const res = await verify(me, body);
     expect(res.status).toBe(409);
     expect(res.body.message).toBe("Order expired; payment refunded");
@@ -413,6 +440,58 @@ describe("POST /api/payments/razorpay/webhook", () => {
     expect(await WebhookEvent.countDocuments()).toBe(0);
     expect((await hook(raw)).status).toBe(200);
     expect(fake.refunds).toHaveLength(1);
+    expect((await Order.findById(opened.order._id)).paymentStatus).toBe("Refunded");
+  });
+});
+
+describe("verify and webhook racing a refund", () => {
+  test("while verify's refund is in flight (and then fails), the webhook answers 500 and stores no event id", async () => {
+    const me = await createUser();
+    const opened = await openOrder(me);
+    await Order.updateOne({ _id: opened.order._id }, { status: "Cancelled", paymentStatus: "Failed" });
+    const { body, payment: p } = checkoutResult(opened);
+    let release;
+    const gate = new Promise((resolve) => { release = resolve; });
+    fake.payments.refund.mockImplementationOnce(async () => { await gate; throw new Error("gateway down"); });
+
+    const verifying = verify(me, body).then((r) => r); /* start it; it blocks inside the refund */
+    while (!(await Payment.findOne({ order: opened.order._id })).refundedPaymentIds.includes(p.id)) await new Promise((r) => setTimeout(r, 5));
+
+    const raw = JSON.stringify({ event: "payment.captured", payload: { payment: { entity: p } } });
+    const sendHook = () => request(app).post("/api/payments/razorpay/webhook").set("Content-Type", "application/json")
+      .set("x-razorpay-signature", sign("wh_secret", raw)).set("x-razorpay-event-id", "evt_race").send(raw);
+    const hook = await sendHook();
+    expect(hook.status).toBe(500);
+    expect(await WebhookEvent.countDocuments()).toBe(0);
+
+    release();
+    const res = await verifying;
+    expect(res.status).toBe(409);
+    expect(res.body.message).toBe("Order expired; a refund will be issued");
+
+    /* Razorpay's retry performs the refund */
+    expect((await sendHook()).status).toBe(200);
+    expect(fake.refunds).toHaveLength(1);
+    expect(await WebhookEvent.exists({ eventId: "evt_race" })).toBeTruthy();
+  });
+
+  test("the payment that paid the order is never refunded after an admin records it Refunded", async () => {
+    const me = await createUser();
+    const admin = await createAdmin();
+    const opened = await openOrder(me);
+    const { body, payment: p } = checkoutResult(opened);
+    expect((await verify(me, body)).status).toBe(200);
+    const payment = await Payment.findOne({ order: opened.order._id });
+    expect((await request(app).put(`/api/payments/${payment._id}/status`).set(auth(admin.token)).send({ status: "Refunded" })).status).toBe(200);
+
+    expect((await verify(me, body)).status).toBe(200);
+    for (const [name, id] of [["payment.captured", "evt_a"], ["order.paid", "evt_b"]]) {
+      const raw = JSON.stringify({ event: name, payload: { payment: { entity: p } } });
+      const res = await request(app).post("/api/payments/razorpay/webhook").set("Content-Type", "application/json")
+        .set("x-razorpay-signature", sign("wh_secret", raw)).set("x-razorpay-event-id", id).send(raw);
+      expect(res.status).toBe(200);
+    }
+    expect(fake.payments.refund).not.toHaveBeenCalled();
     expect((await Order.findById(opened.order._id)).paymentStatus).toBe("Refunded");
   });
 });

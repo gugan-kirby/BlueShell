@@ -69,8 +69,10 @@ app.use((req, res) => {
 /* ── Global error handler ── */
 // eslint-disable-next-line no-unused-vars
 app.use((err, req, res, next) => {
+  const status = err.status || 500;
   console.error(err.stack);
-  res.status(err.status || 500).json({ success: false, message: err.message || "Internal Server Error" });
+  /* Client errors (bad JSON, body too large) keep their message; a 500 never exposes internals */
+  res.status(status).json({ success: false, message: status < 500 ? (err.message || "Bad request") : "Internal server error" });
 });
 
 module.exports = app;

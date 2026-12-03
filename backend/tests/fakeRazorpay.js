@@ -13,6 +13,10 @@ function makeFakeRazorpay() {
         orders.set(o.id, o);
         return o;
       }),
+      fetchPayments: jest.fn(async (orderId) => {
+        const items = [...payments.values()].filter((p) => p.order_id === orderId);
+        return { entity: "collection", count: items.length, items };
+      }),
     },
     payments: {
       fetch: jest.fn(async (id) => {
@@ -39,4 +43,24 @@ function makeFakeRazorpay() {
 
 const sign = (secret, message) => crypto.createHmac("sha256", secret).update(message).digest("hex");
 
-module.exports = { makeFakeRazorpay, sign };
+const TEST_KEYS = { RAZORPAY_KEY_ID: "rzp_test_abc123", RAZORPAY_KEY_SECRET: "ks_secret", RAZORPAY_WEBHOOK_SECRET: "wh_secret" };
+
+/* Jest hooks for a suite that reaches services/razorpay: fake keys in process.env and a fresh
+   fake client per test. Returns a getter for the current test's fake. */
+function useFakeRazorpay() {
+  const rzp = require("../services/razorpay");
+  const saved = {};
+  let fake;
+  beforeEach(() => {
+    for (const k of Object.keys(TEST_KEYS)) { saved[k] = process.env[k]; process.env[k] = TEST_KEYS[k]; }
+    fake = makeFakeRazorpay();
+    rzp.setClientForTests(fake);
+  });
+  afterEach(() => {
+    for (const k of Object.keys(TEST_KEYS)) { if (saved[k] === undefined) delete process.env[k]; else process.env[k] = saved[k]; }
+  });
+  afterAll(() => rzp.setClientForTests(null));
+  return () => fake;
+}
+
+module.exports = { makeFakeRazorpay, sign, useFakeRazorpay, TEST_KEYS };

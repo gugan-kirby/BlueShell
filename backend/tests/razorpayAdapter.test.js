@@ -66,4 +66,27 @@ describe("gateway calls", () => {
     rzp.setClientForTests(null);
     await expect(rzp.createOrder({ amountPaise: 100, receipt: "r" })).rejects.toMatchObject({ code: "RAZORPAY_DISABLED" });
   });
+
+  test("with real keys but no test client, tests never build a real Razorpay client", async () => {
+    rzp.setClientForTests(null);
+    expect(process.env.NODE_ENV).toBe("test");
+    for (const call of [
+      () => rzp.createOrder({ amountPaise: 100, receipt: "r" }),
+      () => rzp.fetchPayment("pay_1"),
+      () => rzp.fetchOrderPayments("order_1"),
+      () => rzp.refundPayment("pay_1"),
+    ]) {
+      await expect(call()).rejects.toMatchObject({ code: "RAZORPAY_TEST_NO_CLIENT" });
+    }
+  });
+
+  test("calls go to the injected client", async () => {
+    const { makeFakeRazorpay } = require("./fakeRazorpay");
+    const fake = makeFakeRazorpay();
+    rzp.setClientForTests(fake);
+    const p = fake.addPayment({ order_id: "order_9", amount: 100 });
+    expect((await rzp.fetchOrderPayments("order_9")).items).toEqual([p]);
+    expect(fake.orders.fetchPayments).toHaveBeenCalledWith("order_9");
+    rzp.setClientForTests(null);
+  });
 });

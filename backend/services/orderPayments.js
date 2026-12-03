@@ -3,7 +3,7 @@
 const Order   = require("../models/Order");
 const Payment = require("../models/Payment");
 const rzp     = require("./razorpay");
-const { ONLINE_PAYMENT_WINDOW_MS } = require("../config/payments");
+const { ONLINE_PAYMENT_WINDOW_MS, EXPIRY_GRACE_MS } = require("../config/payments");
 const { restoreOrderItemsToCart }  = require("../utils/cart");
 
 /* Rupees (integer or fractional, e.g. 1299.5) to integer paise */
@@ -26,18 +26,21 @@ async function recordPaymentSuccess(paymentDocId, rzpPayment) {
   );
 }
 
-/* Result: { outcome: "paid" | "already_paid" | "processing" | "mismatch" | "refunded" | "refund_failed", order } */
+/* Result: { outcome, order } where outcome is one of
+   "paid" | "already_paid" | "processing" | "mismatch" | "refunded" | "refund_pending" | "refund_failed" */
 async function markPaid(orderId, rzpPayment) {
   const order   = await Order.findById(orderId);
   const payment = await Payment.findOne({ order: orderId, provider: "razorpay" });
   if (!order || !payment) return { outcome: "mismatch", order };
   if (!paymentMatches(order, payment, rzpPayment)) return { outcome: "mismatch", order };
-  if (rzpPayment.status === "authorized") return { outcome: "processing", order };
-  if (rzpPayment.status !== "captured") return { outcome: "mismatch", order };
 
-  if (order.paymentStatus === "Success" && order.razorpayPaymentId === rzpPayment.id) {
+  /* The payment that won this order is never refunded as "late", whatever paymentStatus says now
+     (an admin may have recorded it Refunded or Failed since) */
+  if (order.razorpayPaymentId && order.razorpayPaymentId === rzpPayment.id) {
     return { outcome: "already_paid", order };
   }
+  if (rzpPayment.status === "authorized") return { outcome: "processing", order };
+  if (rzpPayment.status !== "captured") return { outcome: "mismatch", order };
 
   /* The winning payment id is written in the same conditional update that flips the order, so the
      Order alone says who won: a concurrent loser never has to guess from the Payment document */
@@ -52,6 +55,8 @@ async function markPaid(orderId, rzpPayment) {
   }
 
   const fresh = await Order.findById(orderId);
+  /* Won by this payment, then an admin recorded it Refunded/Failed: still never refunded here */
+  if (fresh.razorpayPaymentId === rzpPayment.id && fresh.paymentStatus !== "Success") return { outcome: "already_paid", order: fresh };
   if (fresh.paymentStatus === "Success") {
     const current = await Payment.findById(payment._id);
     const winner  = fresh.razorpayPaymentId || current.razorpayPaymentId || null;
@@ -80,23 +85,38 @@ async function refundLatePayment(order, payment, rzpPayment) {
     { $addToSet: { refundedPaymentIds: rzpPayment.id } },
     { new: true }
   );
-  if (!claimed) return { outcome: "refunded", order };
-  let refund;
+  if (!claimed) {
+    /* Someone else holds the claim. Only a recorded refund is "done"; one still in flight (which may yet
+       fail and release the claim) is pending, so a webhook caller answers 500 and Razorpay retries. */
+    const current = await Payment.findById(payment._id);
+    const done = (current?.refunds || []).some((r) => r.paymentId === rzpPayment.id);
+    return { outcome: done ? "refunded" : "refund_pending", order };
+  }
+  let refundId;
   try {
-    refund = await rzp.refundPayment(rzpPayment.id);
+    refundId = (await rzp.refundPayment(rzpPayment.id)).id;
   } catch (err) {
-    await Payment.updateOne({ _id: payment._id }, { $pull: { refundedPaymentIds: rzpPayment.id } });
-    console.error(`Refund failed for payment ${rzpPayment.id}:`, err?.message || err?.error?.description || "unknown error");
-    return { outcome: "refund_failed", order };
+    /* A timeout or "already refunded" error may hide a refund that went through: ask Razorpay */
+    if (!(await isFullyRefunded(rzpPayment.id))) {
+      await Payment.updateOne({ _id: payment._id }, { $pull: { refundedPaymentIds: rzpPayment.id } });
+      console.error(`Refund failed for payment ${rzpPayment.id}:`, err?.message || err?.error?.description || "unknown error");
+      return { outcome: "refund_failed", order };
+    }
+    refundId = null; /* refunded, but the refund id is unknown */
   }
   await Payment.updateOne(
     { _id: payment._id },
-    { $push: { refunds: { paymentId: rzpPayment.id, refundId: refund.id, at: new Date() } } }
+    { $push: { refunds: { paymentId: rzpPayment.id, refundId, at: new Date() } } }
   );
-  /* Late payment on an unpaid order: the record now shows the refunded money. A paid record is left alone. */
+  /* Late payment on an unpaid order: the record now shows the refunded money. A paid (or already
+     refunded) record keeps its status and payment id; the refund is in refunds[] either way. */
   await Payment.updateOne(
-    { _id: payment._id, status: { $ne: "Success" } },
-    { $set: { status: "Refunded", razorpayPaymentId: rzpPayment.id, refundId: refund.id } }
+    { _id: payment._id, status: { $nin: ["Success", "Refunded"] } },
+    { $set: { status: "Refunded", refundId } }
+  );
+  await Payment.updateOne(
+    { _id: payment._id, status: "Refunded", razorpayPaymentId: null },
+    { $set: { razorpayPaymentId: rzpPayment.id } }
   );
   /* Only an order that can no longer be paid (cancelled/expired/failed: paymentStatus Failed) becomes
      Refunded; a Pending order may still be won by its real payment, and a Success order stays paid */
@@ -104,8 +124,18 @@ async function refundLatePayment(order, payment, rzpPayment) {
     { _id: order._id, paymentStatus: { $nin: ["Success", "Pending"] } },
     { $set: { paymentStatus: "Refunded" } }
   );
-  console.warn(`Refunded payment ${rzpPayment.id} for order ${order._id} (refund ${refund.id})`);
+  console.warn(`Refunded payment ${rzpPayment.id} for order ${order._id} (refund ${refundId || "id unknown"})`);
   return { outcome: "refunded", order: await Order.findById(order._id) };
+}
+
+/* Does Razorpay show this payment as fully refunded? false when it can't be checked */
+async function isFullyRefunded(paymentId) {
+  try {
+    const p = await rzp.fetchPayment(paymentId);
+    return p?.refund_status === "full" || (Number(p?.amount) > 0 && Number(p?.amount_refunded) >= Number(p?.amount));
+  } catch {
+    return false;
+  }
 }
 
 /* A failed attempt (card declined, UPI rejected): note why; the order stays payable until it expires */
@@ -114,10 +144,38 @@ async function markAttemptFailed(orderId, rzpPayment) {
   await Payment.updateOne({ order: orderId, provider: "razorpay", status: "Pending" }, { $set: { failureReason: reason } });
 }
 
-/* Cancel one overdue unpaid order; returns true if this call cancelled it */
+/* Only untouched unpaid Online orders expire (never one an admin moved on, never a shipped one) */
+const expirableQuery = (cutoff) => ({
+  paymentMethod: "Online", paymentStatus: "Pending", status: "Pending", paymentExpiresAt: { $lte: cutoff },
+});
+const cancelCutoff = (now) => new Date(now.getTime() - EXPIRY_GRACE_MS);
+
+/* Before cancelling, ask Razorpay whether money arrived that we never heard about (lost verify and webhook).
+   Returns "paid" (applied now), "wait" (unknown or still authorizing: try next round) or "none". */
+async function reconcileWithRazorpay(order) {
+  const payment = await Payment.findOne({ order: order._id, provider: "razorpay" });
+  if (!payment?.razorpayOrderId) return "none";
+  let items;
+  try {
+    items = (await rzp.fetchOrderPayments(payment.razorpayOrderId))?.items || [];
+  } catch (err) {
+    console.warn(`Expiry: could not check Razorpay order ${payment.razorpayOrderId}; retrying next round`);
+    return "wait";
+  }
+  for (const p of items.filter((i) => i.status === "captured")) {
+    const { outcome } = await markPaid(order._id, p);
+    if (outcome === "paid" || outcome === "already_paid") return "paid";
+  }
+  /* Authorized money is about to be captured (auto-capture): cancelling now would only force a refund */
+  if (items.some((i) => i.status === "authorized")) return "wait";
+  return "none";
+}
+
+/* Cancel one overdue unpaid order (window + grace passed, nothing paid on Razorpay); true if this call cancelled it */
 async function expireOrder(order, now) {
+  if ((await reconcileWithRazorpay(order)) !== "none") return false;
   const cancelled = await Order.findOneAndUpdate(
-    { _id: order._id, paymentMethod: "Online", paymentStatus: "Pending", status: { $ne: "Cancelled" }, paymentExpiresAt: { $lte: now } },
+    { _id: order._id, ...expirableQuery(cancelCutoff(now)) },
     { $set: { status: "Cancelled", cancelledAt: now, paymentStatus: "Failed" } },
     { new: true }
   );
@@ -131,16 +189,19 @@ async function expireOrder(order, now) {
 }
 
 async function expireUnpaidOrders(now = new Date()) {
-  const due = await Order.find({ paymentMethod: "Online", paymentStatus: "Pending", status: { $ne: "Cancelled" }, paymentExpiresAt: { $lte: now } }).limit(200);
+  const due = await Order.find(expirableQuery(cancelCutoff(now))).limit(200);
   let count = 0;
   for (const o of due) if (await expireOrder(o, now)) count++;
   return count;
 }
 
-/* Lazy check for a single order before payment endpoints act on it */
+/* Lazy check for a single order before a payment endpoint acts on it: cancels only after window + grace */
 async function expireIfDue(order, now = new Date()) {
-  if (order.paymentExpiresAt && order.paymentExpiresAt <= now) await expireOrder(order, now);
+  if (order.paymentExpiresAt && order.paymentExpiresAt <= cancelCutoff(now)) await expireOrder(order, now);
   return Order.findById(order._id);
 }
 
-module.exports = { markPaid, markAttemptFailed, refundLatePayment, expireUnpaidOrders, expireIfDue, toPaise, ONLINE_PAYMENT_WINDOW_MS };
+module.exports = {
+  markPaid, markAttemptFailed, refundLatePayment, expireUnpaidOrders, expireIfDue, toPaise,
+  ONLINE_PAYMENT_WINDOW_MS, EXPIRY_GRACE_MS,
+};

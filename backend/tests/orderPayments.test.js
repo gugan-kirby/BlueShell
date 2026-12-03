@@ -8,15 +8,19 @@ const rzp                               = require("../services/razorpay");
 const {
   markPaid, markAttemptFailed, refundLatePayment, expireUnpaidOrders, expireIfDue, toPaise,
 }                                       = require("../services/orderPayments");
-const { makeFakeRazorpay }              = require("./fakeRazorpay");
+const { useFakeRazorpay }               = require("./fakeRazorpay");
 const { createUser, createAdmin, auth } = require("./helpers");
 
 const address = { name: "A", phone: "9876543210", street: "S", city: "C", state: "TN", pincode: "600001" };
 const MINUTE  = 60 * 1000;
 
+const GRACE   = 5 * MINUTE;
+/* Past the 30-minute window and its 5-minute grace period */
+const pastGrace = () => new Date(Date.now() + 30 * MINUTE + GRACE + MINUTE);
+
+const getFake = useFakeRazorpay();
 let fake;
-beforeEach(() => { fake = makeFakeRazorpay(); rzp.setClientForTests(fake); });
-afterAll(() => rzp.setClientForTests(null));
+beforeEach(() => { fake = getFake(); });
 /* Refund logs are expected in several cases; keep the test output readable */
 beforeEach(() => { jest.spyOn(console, "warn").mockImplementation(() => {}); jest.spyOn(console, "error").mockImplementation(() => {}); });
 
@@ -305,6 +309,119 @@ describe("markPaid", () => {
   });
 });
 
+describe("the winning payment after an admin status change", () => {
+  const setPaymentStatus = async (paymentId, status) => {
+    const admin = await createAdmin();
+    return request(app).put(`/api/payments/${paymentId}/status`).set(auth(admin.token)).send({ status });
+  };
+
+  test("recorded Refunded by an admin: replaying it is already_paid and never refunds it again", async () => {
+    const me = await createUser();
+    const placed = await placeOrder(me);
+    const p = capturedFor(placed);
+    await markPaid(placed.order._id, p);
+    expect((await setPaymentStatus((await paymentOf(placed.order))._id, "Refunded")).status).toBe(200);
+    expect((await Order.findById(placed.order._id)).paymentStatus).toBe("Refunded");
+
+    expect((await markPaid(placed.order._id, p)).outcome).toBe("already_paid");
+    expect((await markPaid(placed.order._id, p)).outcome).toBe("already_paid");
+    expect(fake.payments.refund).not.toHaveBeenCalled();
+    expect((await Order.findById(placed.order._id)).paymentStatus).toBe("Refunded");
+  });
+
+  test("marked Failed by an admin: the paid order stays Success and a replay never refunds", async () => {
+    const me = await createUser();
+    const placed = await placeOrder(me);
+    const p = capturedFor(placed);
+    await markPaid(placed.order._id, p);
+    expect((await setPaymentStatus((await paymentOf(placed.order))._id, "Failed")).status).toBe(200);
+    expect((await Order.findById(placed.order._id)).paymentStatus).toBe("Success");
+
+    expect((await markPaid(placed.order._id, p)).outcome).toBe("already_paid");
+    expect(fake.payments.refund).not.toHaveBeenCalled();
+  });
+
+  test("a different payment on an admin-refunded order is still refunded as extra", async () => {
+    const me = await createUser();
+    const placed = await placeOrder(me);
+    const a = capturedFor(placed);
+    const b = capturedFor(placed);
+    await markPaid(placed.order._id, a);
+    await setPaymentStatus((await paymentOf(placed.order))._id, "Refunded");
+    expect((await markPaid(placed.order._id, b)).outcome).toBe("refunded");
+    expect(fake.refunds.map((r) => r.payment_id)).toEqual([b.id]);
+    const payment = await paymentOf(placed.order);
+    expect(payment.razorpayPaymentId).toBe(a.id);
+  });
+});
+
+describe("refund outcomes", () => {
+  async function cancelledWithPayment() {
+    const me = await createUser();
+    const placed = await placeOrder(me);
+    await Order.updateOne({ _id: placed.order._id }, { status: "Cancelled", paymentStatus: "Failed" });
+    return { placed, p: capturedFor(placed) };
+  }
+
+  test("while another caller's refund is still in flight, the outcome is refund_pending, not refunded", async () => {
+    const { placed, p } = await cancelledWithPayment();
+    let release;
+    const gate = new Promise((resolve) => { release = resolve; });
+    fake.payments.refund.mockImplementationOnce(async () => { await gate; throw new Error("gateway down"); });
+
+    const first = markPaid(placed.order._id, p);
+    while (!(await paymentOf(placed.order)).refundedPaymentIds.includes(p.id)) await new Promise((r) => setTimeout(r, 5));
+    expect((await markPaid(placed.order._id, p)).outcome).toBe("refund_pending");
+    release();
+    expect((await first).outcome).toBe("refund_failed");
+
+    expect((await markPaid(placed.order._id, p)).outcome).toBe("refunded");
+    expect(fake.refunds).toHaveLength(1);
+  });
+
+  test("a refund that timed out but went through is recorded, and the claim is kept", async () => {
+    const { placed, p } = await cancelledWithPayment();
+    fake.payments.refund.mockImplementationOnce(async () => {
+      Object.assign(p, { refund_status: "full", amount_refunded: p.amount }); /* Razorpay did refund it */
+      throw Object.assign(new Error("ETIMEDOUT"), { code: "ETIMEDOUT" });
+    });
+
+    expect((await markPaid(placed.order._id, p)).outcome).toBe("refunded");
+    const payment = await paymentOf(placed.order);
+    expect(payment.status).toBe("Refunded");
+    expect(payment.refundedPaymentIds).toEqual([p.id]);
+    expect(payment.refunds.map((r) => [r.paymentId, r.refundId])).toEqual([[p.id, null]]);
+    expect((await Order.findById(placed.order._id)).paymentStatus).toBe("Refunded");
+
+    expect((await markPaid(placed.order._id, p)).outcome).toBe("refunded");
+    expect(fake.payments.refund).toHaveBeenCalledTimes(1);
+  });
+
+  test("a refund that timed out and only completed later is recorded as refunded on the retry", async () => {
+    const { placed, p } = await cancelledWithPayment();
+    fake.payments.refund.mockRejectedValueOnce(Object.assign(new Error("ETIMEDOUT"), { code: "ETIMEDOUT" }));
+    expect((await markPaid(placed.order._id, p)).outcome).toBe("refund_failed");
+    expect((await paymentOf(placed.order)).refundedPaymentIds).toEqual([]);
+
+    /* Razorpay finished the first refund after all; a second refund call is refused */
+    Object.assign(p, { refund_status: "full", amount_refunded: p.amount });
+    fake.payments.refund.mockRejectedValueOnce(Object.assign(new Error("The payment has been fully refunded already"), { statusCode: 400 }));
+    expect((await markPaid(placed.order._id, p)).outcome).toBe("refunded");
+    const payment = await paymentOf(placed.order);
+    expect(payment.status).toBe("Refunded");
+    expect(payment.refunds.map((r) => r.paymentId)).toEqual([p.id]);
+    expect(fake.refunds).toHaveLength(0); /* no refund beyond the one Razorpay already made */
+  });
+
+  test("a refund error with no refund on Razorpay releases the claim (partial refund is not enough)", async () => {
+    const { placed, p } = await cancelledWithPayment();
+    Object.assign(p, { refund_status: "partial", amount_refunded: 100 });
+    fake.payments.refund.mockRejectedValueOnce(new Error("gateway down"));
+    expect((await markPaid(placed.order._id, p)).outcome).toBe("refund_failed");
+    expect((await paymentOf(placed.order)).refundedPaymentIds).toEqual([]);
+  });
+});
+
 describe("markAttemptFailed", () => {
   test("records the reason while Pending", async () => {
     const me = await createUser();
@@ -342,7 +459,7 @@ describe("expireUnpaidOrders", () => {
     const placed = await placeOrder(me, "Online", { quantity: 2 });
     expect(await Cart.findOne({ user: String(me.user._id) })).toBeNull();
 
-    expect(await expireUnpaidOrders(new Date(Date.now() + 31 * MINUTE))).toBe(1);
+    expect(await expireUnpaidOrders(pastGrace())).toBe(1);
 
     const order = await Order.findById(placed.order._id);
     expect(order.status).toBe("Cancelled");
@@ -362,7 +479,7 @@ describe("expireUnpaidOrders", () => {
     const cod = await placeOrder(me, "COD");
     const notDue = await placeOrder(me);
     const due = await placeOrder(me);
-    const now = new Date(Date.now() + 31 * MINUTE);
+    const now = pastGrace();
     await Order.updateOne({ _id: notDue.order._id }, { paymentExpiresAt: new Date(now.getTime() + 10 * MINUTE) });
 
     expect(await expireUnpaidOrders(now)).toBe(1);
@@ -380,11 +497,81 @@ describe("expireUnpaidOrders", () => {
     expect(await expireUnpaidOrders(new Date(Date.now() + 29 * MINUTE))).toBe(0);
   });
 
+  test("nothing is cancelled within the grace period after the window", async () => {
+    const me = await createUser();
+    const placed = await placeOrder(me);
+    expect(await expireUnpaidOrders(new Date(Date.now() + 34 * MINUTE))).toBe(0);
+    expect((await Order.findById(placed.order._id)).status).toBe("Pending");
+    expect(fake.orders.fetchPayments).not.toHaveBeenCalled();
+  });
+
+  test("a payment Razorpay captured but we never heard about is applied instead of cancelling", async () => {
+    const me = await createUser();
+    const placed = await placeOrder(me);
+    const p = capturedFor(placed, { method: "netbanking" });
+
+    expect(await expireUnpaidOrders(pastGrace())).toBe(0);
+    expect(fake.orders.fetchPayments).toHaveBeenCalledWith(placed.razorpayOrderId);
+    const order = await Order.findById(placed.order._id);
+    expect(order.paymentStatus).toBe("Success");
+    expect(order.status).toBe("Confirmed");
+    expect(order.razorpayPaymentId).toBe(p.id);
+    expect((await paymentOf(placed.order)).method).toBe("netbanking");
+    expect(fake.refunds).toHaveLength(0);
+  });
+
+  test("a failed or mismatched attempt on Razorpay does not stop the cancel", async () => {
+    const me = await createUser();
+    const placed = await placeOrder(me);
+    capturedFor(placed, { status: "failed" });
+    capturedFor(placed, { amount: 1 });
+    expect(await expireUnpaidOrders(pastGrace())).toBe(1);
+    expect((await Order.findById(placed.order._id)).status).toBe("Cancelled");
+  });
+
+  test("an authorized payment on Razorpay postpones the cancel", async () => {
+    const me = await createUser();
+    const placed = await placeOrder(me);
+    capturedFor(placed, { status: "authorized" });
+    expect(await expireUnpaidOrders(pastGrace())).toBe(0);
+    expect((await Order.findById(placed.order._id)).status).toBe("Pending");
+  });
+
+  test("if Razorpay can't be reached the order is skipped this round, then cancelled the next", async () => {
+    const me = await createUser();
+    const placed = await placeOrder(me);
+    fake.orders.fetchPayments.mockRejectedValueOnce(new Error("gateway down"));
+    expect(await expireUnpaidOrders(pastGrace())).toBe(0);
+    expect((await Order.findById(placed.order._id)).status).toBe("Pending");
+    expect(await Cart.findOne({ user: String(me.user._id) })).toBeNull();
+
+    expect(await expireUnpaidOrders(pastGrace())).toBe(1);
+    expect((await Order.findById(placed.order._id)).status).toBe("Cancelled");
+  });
+
+  test("an order with no Razorpay order yet is cancelled without asking Razorpay", async () => {
+    const me = await createUser();
+    const placed = await placeOrder(me);
+    await Payment.updateOne({ order: placed.order._id }, { $unset: { razorpayOrderId: 1 } });
+    expect(await expireUnpaidOrders(pastGrace())).toBe(1);
+    expect(fake.orders.fetchPayments).not.toHaveBeenCalled();
+  });
+
+  test.each(["Confirmed", "Shipped", "Delivered"])("never touches an unpaid Online order that is %s", async (status) => {
+    const me = await createUser();
+    const placed = await placeOrder(me);
+    await Order.updateOne({ _id: placed.order._id }, { status });
+    expect(await expireUnpaidOrders(pastGrace())).toBe(0);
+    expect((await Order.findById(placed.order._id)).status).toBe(status);
+  });
+
   test("racing a payment: either it is paid, or it is cancelled and the payment refunded", async () => {
     const me = await createUser();
     const placed = await placeOrder(me);
-    await Order.updateOne({ _id: placed.order._id }, { paymentExpiresAt: new Date(Date.now() - MINUTE) });
+    await Order.updateOne({ _id: placed.order._id }, { paymentExpiresAt: new Date(Date.now() - GRACE - MINUTE) });
     const p = capturedFor(placed);
+    /* Razorpay's order listing hasn't caught up yet, so the sweep sees nothing and cancels */
+    fake.orders.fetchPayments.mockResolvedValueOnce({ items: [] });
     const [{ outcome }] = await Promise.all([markPaid(placed.order._id, p), expireUnpaidOrders()]);
     const order = await Order.findById(placed.order._id);
     if (outcome === "paid") {
@@ -405,10 +592,17 @@ describe("expireIfDue", () => {
     expect((await expireIfDue(placed.order)).status).toBe("Pending");
   });
 
-  test("cancels a due order and returns the fresh copy", async () => {
+  test("does not cancel within the grace period", async () => {
     const me = await createUser();
     const placed = await placeOrder(me);
     await Order.updateOne({ _id: placed.order._id }, { paymentExpiresAt: new Date(Date.now() - MINUTE) });
+    expect((await expireIfDue(await Order.findById(placed.order._id))).status).toBe("Pending");
+  });
+
+  test("cancels a due order and returns the fresh copy", async () => {
+    const me = await createUser();
+    const placed = await placeOrder(me);
+    await Order.updateOne({ _id: placed.order._id }, { paymentExpiresAt: new Date(Date.now() - GRACE - MINUTE) });
     const fresh = await expireIfDue(await Order.findById(placed.order._id));
     expect(fresh.status).toBe("Cancelled");
     expect(fresh.paymentStatus).toBe("Failed");
