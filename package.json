@@ -1,0 +1,12 @@
+{
+  "name": "blueshell",
+  "private": true,
+  "description": "Frontend CSS tooling. The API lives in backend/.",
+  "scripts": {
+    "build:css": "tailwindcss -c tailwind.config.js -i styles/app.css -o frontend/assets/app.css --minify",
+    "watch:css": "tailwindcss -c tailwind.config.js -i styles/app.css -o frontend/assets/app.css --watch"
+  },
+  "devDependencies": {
+    "tailwindcss": "3.4.17"
+  }
+}

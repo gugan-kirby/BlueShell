@@ -9,6 +9,7 @@ node_modules/
 # Local tooling
 .claude/
 .vscode/
+.playwright-mcp/
 .idea/
 
 # Logs

@@ -5,18 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Account — BlueShell</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
-<link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-<script src="https://cdn.tailwindcss.com"></script>
-<script>
-  tailwind.config = {
-    theme: {
-      extend: {
-        colors: { brand: { 50:"#EEF2FF",100:"#DCE5FF",400:"#5B7CFA",500:"#2952E3",600:"#2545C7",700:"#1B3BB8" } },
-        fontFamily: { display: ["Sora","sans-serif"], sans: ["Inter","sans-serif"] }
-      }
-    }
-  }
-</script>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="assets/app.css" />
 <style>
   @media print {
     header, footer, #account-sidebar, .print-hide { display: none !important; }
@@ -24,400 +15,311 @@
   }
 </style>
 </head>
-<body class="bg-[#F5F7FB] text-slate-900 antialiased">
+<body>
+<div id="site-header" data-page=""></div>
+<main id="main">
 
-<div id="toast-container" class="fixed top-20 right-6 z-[100] flex flex-col gap-2 items-end"></div>
+<div class="container-page pt-10 pb-16">
+  <div id="account-layout" class="grid grid-cols-1 gap-6 lg:gap-10">
 
-<!-- HEADER -->
-<header class="sticky top-0 z-50 bg-white border-b border-slate-200">
-  <div class="mx-auto w-full max-w-[1440px] px-6 lg:px-10">
-    <div class="flex items-center justify-between h-16 gap-6">
-      <a href="index.html" class="flex items-center gap-2 shrink-0">
-        <svg width="36" height="36" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <path d="M50 10 C30 10 15 25 15 45 C15 55 20 63 28 68 L22 85 L35 78 C40 81 45 83 50 83 C55 83 60 81 65 78 L78 85 L72 68 C80 63 85 55 85 45 C85 25 70 10 50 10Z" fill="#1a6fb5" opacity="0.15"/>
-          <path d="M50 12 C50 12 50 75 50 80" stroke="#1565C0" stroke-width="2.5" stroke-linecap="round"/>
-          <path d="M50 12 C35 20 22 35 20 55" stroke="#1565C0" stroke-width="2.5" stroke-linecap="round"/>
-          <path d="M50 12 C65 20 78 35 80 55" stroke="#1565C0" stroke-width="2.5" stroke-linecap="round"/>
-          <path d="M50 12 C40 18 28 30 25 50" stroke="#1565C0" stroke-width="2" stroke-linecap="round" opacity="0.7"/>
-          <path d="M50 12 C60 18 72 30 75 50" stroke="#1565C0" stroke-width="2" stroke-linecap="round" opacity="0.7"/>
-          <path d="M20 60 Q50 85 80 60" stroke="#1565C0" stroke-width="2.5" fill="none" stroke-linecap="round"/>
-          <rect x="42" y="44" width="32" height="22" rx="3" fill="#29B6F6" stroke="#0288D1" stroke-width="1.5"/>
-          <line x1="53" y1="44" x2="53" y2="66" stroke="white" stroke-width="1.2" opacity="0.8"/>
-          <line x1="63" y1="44" x2="63" y2="66" stroke="white" stroke-width="1.2" opacity="0.8"/>
-          <line x1="42" y1="53" x2="74" y2="53" stroke="white" stroke-width="1.2" opacity="0.8"/>
-          <path d="M38 48 L34 38 L28 38" stroke="#0288D1" stroke-width="2.5" stroke-linecap="round" fill="none"/>
-          <circle cx="50" cy="72" r="4" fill="#0288D1"/>
-          <circle cx="66" cy="72" r="4" fill="#0288D1"/>
-          <circle cx="74" cy="44" r="7" fill="#F44336"/>
-          <text x="74" y="48" text-anchor="middle" fill="white" font-size="8" font-weight="bold">1</text>
-        </svg>
-        <span class="font-display font-extrabold text-lg tracking-tight text-slate-900">Blue<span class="text-brand-500">Shell</span></span>
-      </a>
-      <div id="search-wrap" class="hidden md:block relative flex-1 max-w-md">
-        <svg class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-        <input id="global-search" type="text" placeholder="Search Products..." autocomplete="off" class="w-full pl-9 pr-3 py-2.5 rounded-xl bg-slate-100 border border-transparent focus:bg-white focus:border-brand-400 focus:outline-none text-sm transition" />
-        <div id="search-suggestions" class="hidden absolute mt-2 w-full bg-white rounded-xl border border-slate-200 shadow-xl overflow-hidden z-50"></div>
-      </div>
-      <div class="flex items-center gap-1 shrink-0">
-        <a href="account.html" class="hidden sm:flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-100 text-sm font-semibold text-brand-600">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21a8 8 0 1 0-16 0"/><circle cx="12" cy="7" r="4"/></svg>
-          Account
-        </a>
-        <a href="account.html#wishlist" class="relative flex items-center p-2.5 rounded-lg hover:bg-slate-100">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7.5-4.6-10-9.1C.6 8.3 2.4 4.5 6 4c2.1-.3 3.9.8 6 3.1C14.1 4.8 15.9 3.7 18 4c3.6.5 5.4 4.3 4 7.9C19.5 16.4 12 21 12 21z"/></svg>
-          <span class="wishlist-count hidden absolute -top-0.5 -right-0.5 bg-brand-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center px-1">0</span>
-        </a>
-        <a href="account.html#cart" class="relative flex items-center p-2.5 rounded-lg hover:bg-slate-100">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.7 13.4a2 2 0 0 0 2 1.6h9.7a2 2 0 0 0 2-1.6L23 6H6"/></svg>
-          <span class="cart-count hidden absolute -top-0.5 -right-0.5 bg-brand-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center px-1">0</span>
-        </a>
-        <button id="mobile-menu-toggle" class="lg:hidden p-2.5 rounded-lg hover:bg-slate-100">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
-        </button>
-      </div>
-    </div>
-    <nav class="hidden lg:flex items-center gap-7 h-12 border-t border-slate-100 text-sm font-medium print-hide">
-      <a href="index.html"        class="text-slate-700 hover:text-brand-600 transition">Home</a>
-      <a href="shop.html"         class="text-slate-700 hover:text-brand-600 transition">Shop</a>
-      <div class="relative group">
-        <button class="flex items-center gap-1 text-slate-700 hover:text-brand-600 transition">Categories
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
-        </button>
-        <div class="absolute left-0 top-full pt-2 hidden group-hover:block z-40">
-          <div class="bg-white rounded-xl border border-slate-200 shadow-xl py-2 w-44">
-            <a href="categories.html?cat=Men"         class="block px-4 py-2 text-sm hover:bg-brand-50 hover:text-brand-600">Men</a>
-            <a href="categories.html?cat=Women"       class="block px-4 py-2 text-sm hover:bg-brand-50 hover:text-brand-600">Women</a>
-            <a href="categories.html?cat=Shoes"       class="block px-4 py-2 text-sm hover:bg-brand-50 hover:text-brand-600">Shoes</a>
-            <a href="categories.html?cat=Electronics" class="block px-4 py-2 text-sm hover:bg-brand-50 hover:text-brand-600">Electronics</a>
-            <a href="categories.html?cat=Accessories" class="block px-4 py-2 text-sm hover:bg-brand-50 hover:text-brand-600">Accessories</a>
-            <a href="categories.html?cat=Beauty"      class="block px-4 py-2 text-sm hover:bg-brand-50 hover:text-brand-600">Beauty</a>
-            <a href="categories.html?cat=Home"        class="block px-4 py-2 text-sm hover:bg-brand-50 hover:text-brand-600">Home</a>
-            <a href="categories.html?cat=Sports"      class="block px-4 py-2 text-sm hover:bg-brand-50 hover:text-brand-600">Sports</a>
-          </div>
-        </div>
-      </div>
-      <a href="new-arrivals.html" class="text-slate-700 hover:text-brand-600 transition">New Arrivals</a>
-      <a href="best-sellers.html" class="text-slate-700 hover:text-brand-600 transition">Best Sellers</a>
-      <a href="deals.html"        class="text-slate-700 hover:text-brand-600 transition">Deals</a>
-      <a href="about.html"        class="text-slate-700 hover:text-brand-600 transition">About</a>
-      <a href="contact.html"      class="text-slate-700 hover:text-brand-600 transition">Contact</a>
-    </nav>
-  </div>
-</header>
-
-<!-- Mobile Menu -->
-<div id="mobile-menu" class="hidden fixed inset-0 z-[60] bg-black/40 print-hide">
-  <div class="absolute right-0 top-0 h-full w-72 bg-white shadow-2xl p-6 flex flex-col gap-4 overflow-y-auto">
-    <div class="flex items-center justify-between mb-2">
-      <span class="font-display font-bold text-lg">Menu</span>
-      <button id="mobile-menu-close" class="p-2 rounded-lg hover:bg-slate-100">✕</button>
-    </div>
-    <a href="index.html"        class="py-2 text-slate-700 font-medium border-b border-slate-100">Home</a>
-    <a href="shop.html"         class="py-2 text-slate-700 font-medium border-b border-slate-100">Shop</a>
-    <a href="categories.html"   class="py-2 text-slate-700 font-medium border-b border-slate-100">Categories</a>
-    <a href="new-arrivals.html" class="py-2 text-slate-700 font-medium border-b border-slate-100">New Arrivals</a>
-    <a href="best-sellers.html" class="py-2 text-slate-700 font-medium border-b border-slate-100">Best Sellers</a>
-    <a href="deals.html"        class="py-2 text-slate-700 font-medium border-b border-slate-100">Deals</a>
-    <a href="about.html"        class="py-2 text-slate-700 font-medium border-b border-slate-100">About</a>
-    <a href="contact.html"      class="py-2 text-slate-700 font-medium border-b border-slate-100">Contact</a>
-    <a href="account.html"      class="py-2 text-brand-600 font-semibold">Account</a>
-  </div>
-</div>
-
-<!-- MAIN LAYOUT: sidebar + content -->
-<div class="mx-auto w-full max-w-[1440px] px-6 lg:px-10 py-10">
-  <div class="grid grid-cols-1 lg:grid-cols-[220px_1fr] gap-8">
-
-    <!-- Sidebar -->
-    <aside id="account-sidebar" class="print-hide">
-      <div class="bg-white rounded-2xl border border-slate-200 p-5 lg:sticky lg:top-24">
-        <div class="flex items-center gap-3 mb-6 pb-5 border-b border-slate-100">
-          <div class="w-12 h-12 rounded-full bg-brand-100 text-brand-700 font-bold text-lg flex items-center justify-center">BS</div>
-          <div>
-            <p class="font-semibold text-sm text-slate-900">My Account</p>
-            <p class="text-xs text-slate-400">BlueShell Member</p>
-          </div>
-        </div>
-        <nav class="flex flex-col gap-1 text-sm">
-          <button data-tab="cart"     class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-slate-600 hover:bg-slate-50 transition text-left">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.7 13.4a2 2 0 0 0 2 1.6h9.7a2 2 0 0 0 2-1.6L23 6H6"/></svg>
+    <!-- Sidebar (shown only when signed in) -->
+    <aside id="account-sidebar" class="print-hide hidden lg:sticky lg:top-24 lg:self-start">
+      <p class="eyebrow mb-3">My account</p>
+      <nav class="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1 lg:flex-col lg:overflow-visible lg:pb-0" aria-label="Account">
+          <button type="button" data-tab="cart" class="flex shrink-0 items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2 text-left text-sm text-stone-600 transition-colors hover:bg-stone-50 hover:text-stone-900">
+            <span data-icon="bag" data-icon-class="w-4 h-4"></span>
             Cart
-            <span class="cart-count ml-auto hidden bg-brand-500 text-white text-[10px] font-bold rounded-full px-1.5 py-0.5">0</span>
+            <span class="cart-count ml-auto hidden h-5 min-w-[20px] items-center justify-center rounded-full bg-stone-900 px-1.5 text-[10px] font-semibold text-white flex">0</span>
           </button>
-          <button data-tab="wishlist" class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-slate-600 hover:bg-slate-50 transition text-left">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7.5-4.6-10-9.1C.6 8.3 2.4 4.5 6 4c2.1-.3 3.9.8 6 3.1C14.1 4.8 15.9 3.7 18 4c3.6.5 5.4 4.3 4 7.9C19.5 16.4 12 21 12 21z"/></svg>
+          <button type="button" data-tab="wishlist" class="flex shrink-0 items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2 text-left text-sm text-stone-600 transition-colors hover:bg-stone-50 hover:text-stone-900">
+            <span data-icon="heart" data-icon-class="w-4 h-4"></span>
             Wishlist
-            <span class="wishlist-count ml-auto hidden bg-brand-500 text-white text-[10px] font-bold rounded-full px-1.5 py-0.5">0</span>
+            <span class="wishlist-count ml-auto hidden h-5 min-w-[20px] items-center justify-center rounded-full bg-stone-900 px-1.5 text-[10px] font-semibold text-white flex">0</span>
           </button>
-          <button data-tab="orders"   class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-slate-600 hover:bg-slate-50 transition text-left">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+          <button type="button" data-tab="orders" class="flex shrink-0 items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2 text-left text-sm text-stone-600 transition-colors hover:bg-stone-50 hover:text-stone-900">
+            <span data-icon="package" data-icon-class="w-4 h-4"></span>
             Orders
           </button>
-          <button data-tab="tracking" class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-slate-600 hover:bg-slate-50 transition text-left">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          <button type="button" data-tab="tracking" class="flex shrink-0 items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2 text-left text-sm text-stone-600 transition-colors hover:bg-stone-50 hover:text-stone-900">
+            <span data-icon="truck" data-icon-class="w-4 h-4"></span>
             Track Order
           </button>
-          <button data-tab="profile"  class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-slate-600 hover:bg-slate-50 transition text-left">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21a8 8 0 1 0-16 0"/><circle cx="12" cy="7" r="4"/></svg>
+          <button type="button" data-tab="profile" class="flex shrink-0 items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2 text-left text-sm text-stone-600 transition-colors hover:bg-stone-50 hover:text-stone-900">
+            <span data-icon="user" data-icon-class="w-4 h-4"></span>
             Profile
           </button>
-          <div class="border-t border-slate-100 my-1"></div>
-          <button data-tab="login" id="sidebar-login-btn" class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-brand-600 hover:bg-slate-50 transition text-left font-semibold">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
-            <span id="sidebar-login-label">Sign In</span>
-          </button>
-          <button id="logout-btn" class="hidden flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-red-500 hover:bg-red-50 transition text-left">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
-            Logout
+          <button type="button" id="logout-btn" class="flex shrink-0 items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2 text-left text-sm text-stone-600 transition-colors hover:bg-stone-50 hover:text-stone-900 lg:mt-2">
+            <span data-icon="log-out" data-icon-class="w-4 h-4"></span>
+            Sign out
           </button>
         </nav>
-      </div>
     </aside>
 
     <!-- Content Panels -->
-    <div>
+    <div class="min-w-0">
 
       <!-- ===== CART TAB ===== -->
       <div id="tab-cart" class="hidden">
-        <h1 class="font-display text-2xl font-bold text-slate-900 mb-6">Your Cart</h1>
-        <div class="grid grid-cols-1 lg:grid-cols-[1fr_360px] gap-8">
+        <h1 class="mb-6 text-2xl font-semibold tracking-tight">Your cart</h1>
+        <div class="grid grid-cols-1 gap-8 lg:grid-cols-[1fr_360px]">
           <div id="cart-items" class="flex flex-col gap-4"></div>
-          <aside id="cart-summary-panel" class="bg-white border border-slate-200 rounded-2xl p-6 h-fit lg:sticky lg:top-24">
-            <h2 class="font-display font-bold text-lg text-slate-900 mb-4">Order Summary</h2>
-            <div class="cart-summary-values flex flex-col gap-2 mb-5"></div>
+          <aside id="cart-summary-panel" class="card h-fit p-6 lg:sticky lg:top-24">
+            <h2 class="mb-4 text-lg font-semibold">Order summary</h2>
+            <dl class="cart-summary-values mb-5 flex flex-col gap-2"></dl>
             <div class="mb-5">
+              <label for="coupon-input" class="label">Coupon code</label>
               <div class="flex gap-2">
-                <input id="coupon-input" placeholder="Enter Coupon Code" class="flex-1 px-3 py-2.5 rounded-lg border border-slate-200 text-sm focus:outline-none focus:border-brand-400" />
-                <button id="apply-coupon-btn" class="bg-slate-900 hover:bg-brand-600 text-white text-sm font-semibold px-4 py-2.5 rounded-lg transition">Apply</button>
+                <input id="coupon-input" placeholder="Enter coupon code" class="input flex-1" />
+                <button id="apply-coupon-btn" type="button" class="btn btn-secondary">Apply</button>
               </div>
-              <p class="text-[11px] text-slate-400 mt-1.5">Try: BLUESHELL10, WELCOME20, SAVE500</p>
+              <p class="mt-1.5 text-xs text-stone-500">Try: BLUESHELL10, WELCOME20, SAVE500</p>
               <div id="coupon-message"></div>
             </div>
-            <button id="proceed-to-checkout-btn" class="w-full bg-brand-600 hover:bg-brand-700 text-white font-semibold py-3.5 rounded-xl transition">Proceed to Checkout</button>
+            <button id="proceed-to-checkout-btn" type="button" class="btn btn-primary btn-lg w-full">Proceed to checkout</button>
           </aside>
         </div>
       </div>
 
       <!-- ===== WISHLIST TAB ===== -->
       <div id="tab-wishlist" class="hidden">
-        <h1 class="font-display text-2xl font-bold text-slate-900 mb-6">Your Wishlist</h1>
+        <h1 class="mb-6 text-2xl font-semibold tracking-tight">Your wishlist</h1>
         <div id="wishlist-items"></div>
       </div>
 
       <!-- ===== ORDERS TAB ===== -->
       <div id="tab-orders" class="hidden">
-        <h1 class="font-display text-2xl font-bold text-slate-900 mb-6">Order History</h1>
+        <h1 class="mb-6 text-2xl font-semibold tracking-tight">Order history</h1>
         <div id="orders-list" class="flex flex-col gap-4"></div>
       </div>
 
       <!-- ===== TRACKING TAB ===== -->
       <div id="tab-tracking" class="hidden">
-        <h1 class="font-display text-2xl font-bold text-slate-900 mb-6">Order Tracking</h1>
+        <h1 class="mb-6 text-2xl font-semibold tracking-tight">Order tracking</h1>
         <div id="tracking-content"></div>
       </div>
 
       <!-- ===== LOGIN / REGISTER TAB ===== -->
       <div id="tab-login" class="hidden">
-        <div class="max-w-md mx-auto">
+        <div class="card mx-auto mt-16 max-w-md p-8">
           <!-- Login Form -->
           <div id="login-form-wrap">
-            <h1 class="font-display text-2xl font-bold text-slate-900 mb-2">Welcome Back</h1>
-            <p class="text-sm text-slate-500 mb-6">Sign in to manage your cart, orders, and wishlist.</p>
-            <div class="bg-white rounded-2xl border border-slate-200 p-6">
-              <form id="login-form" class="flex flex-col gap-4">
-                <div>
-                  <label class="text-xs font-semibold text-slate-600 mb-1.5 block">Email</label>
-                  <input id="login-email" type="email" placeholder="you@example.com" class="w-full px-3 py-2.5 rounded-lg border border-slate-200 text-sm focus:outline-none focus:border-brand-400"/>
-                </div>
-                <div>
-                  <label class="text-xs font-semibold text-slate-600 mb-1.5 block">Password</label>
-                  <input id="login-password" type="password" placeholder="Your password" class="w-full px-3 py-2.5 rounded-lg border border-slate-200 text-sm focus:outline-none focus:border-brand-400"/>
-                </div>
-                <div id="login-message"></div>
-                <button type="submit" id="login-btn" class="w-full bg-brand-600 hover:bg-brand-700 text-white font-semibold py-3 rounded-xl transition">Sign In</button>
-              </form>
-              <p class="text-sm text-slate-500 text-center mt-5">Don't have an account? <button id="show-register" class="text-brand-600 font-semibold hover:underline">Create one</button></p>
-            </div>
+            <h1 class="text-2xl font-semibold tracking-tight">Welcome back</h1>
+            <p class="mt-1 mb-6 text-sm text-stone-500">Sign in to manage your cart, orders, and wishlist.</p>
+            <form id="login-form" class="flex flex-col gap-4">
+              <div>
+                <label for="login-email" class="label">Email</label>
+                <input id="login-email" type="email" placeholder="you@example.com" class="input" />
+              </div>
+              <div>
+                <label for="login-password" class="label">Password</label>
+                <input id="login-password" type="password" placeholder="Your password" class="input" />
+              </div>
+              <div id="login-message"></div>
+              <button type="submit" id="login-btn" class="btn btn-primary btn-lg w-full">Sign in</button>
+            </form>
+            <p class="mt-5 text-center text-sm text-stone-500">Don't have an account? <button type="button" id="show-register" class="link">Create one</button></p>
           </div>
           <!-- Register Form (hidden by default) -->
           <div id="register-form-wrap" class="hidden">
-            <h1 class="font-display text-2xl font-bold text-slate-900 mb-2">Create Account</h1>
-            <p class="text-sm text-slate-500 mb-6">Join BlueShell to start shopping.</p>
-            <div class="bg-white rounded-2xl border border-slate-200 p-6">
-              <form id="register-form" class="flex flex-col gap-4">
-                <div>
-                  <label class="text-xs font-semibold text-slate-600 mb-1.5 block">Full Name</label>
-                  <input id="register-name" type="text" placeholder="Your name" class="w-full px-3 py-2.5 rounded-lg border border-slate-200 text-sm focus:outline-none focus:border-brand-400"/>
-                </div>
-                <div>
-                  <label class="text-xs font-semibold text-slate-600 mb-1.5 block">Email</label>
-                  <input id="register-email" type="email" placeholder="you@example.com" class="w-full px-3 py-2.5 rounded-lg border border-slate-200 text-sm focus:outline-none focus:border-brand-400"/>
-                </div>
-                <div>
-                  <label class="text-xs font-semibold text-slate-600 mb-1.5 block">Password</label>
-                  <input id="register-password" type="password" placeholder="Min 6 characters" class="w-full px-3 py-2.5 rounded-lg border border-slate-200 text-sm focus:outline-none focus:border-brand-400"/>
-                </div>
-                <div id="register-message"></div>
-                <button type="submit" id="register-btn" class="w-full bg-brand-600 hover:bg-brand-700 text-white font-semibold py-3 rounded-xl transition">Create Account</button>
-              </form>
-              <p class="text-sm text-slate-500 text-center mt-5">Already have an account? <button id="show-login" class="text-brand-600 font-semibold hover:underline">Sign In</button></p>
-            </div>
+            <h1 class="text-2xl font-semibold tracking-tight">Create account</h1>
+            <p class="mt-1 mb-6 text-sm text-stone-500">Join BlueShell to start shopping.</p>
+            <form id="register-form" class="flex flex-col gap-4">
+              <div>
+                <label for="register-name" class="label">Full name</label>
+                <input id="register-name" type="text" placeholder="Your name" class="input" />
+              </div>
+              <div>
+                <label for="register-email" class="label">Email</label>
+                <input id="register-email" type="email" placeholder="you@example.com" class="input" />
+              </div>
+              <div>
+                <label for="register-password" class="label">Password</label>
+                <input id="register-password" type="password" placeholder="Min 6 characters" class="input" />
+              </div>
+              <div id="register-message"></div>
+              <button type="submit" id="register-btn" class="btn btn-primary btn-lg w-full">Create account</button>
+            </form>
+            <p class="mt-5 text-center text-sm text-stone-500">Already have an account? <button type="button" id="show-login" class="link">Sign in</button></p>
           </div>
         </div>
       </div>
 
       <!-- ===== PROFILE TAB ===== -->
       <div id="tab-profile" class="hidden">
-        <h1 class="font-display text-2xl font-bold text-slate-900 mb-6">My Profile</h1>
-        <div class="bg-white rounded-2xl border border-slate-200 p-6 max-w-xl">
-          <div class="flex items-center gap-4 mb-8">
-            <div id="profile-avatar" class="w-16 h-16 rounded-full bg-brand-100 text-brand-700 font-bold text-2xl flex items-center justify-center">BS</div>
-            <div>
-              <p id="profile-display-name" class="font-bold text-slate-900">BlueShell Member</p>
-              <p id="profile-display-email" class="text-sm text-slate-400">member@blueshell.example</p>
+        <h1 class="mb-6 text-2xl font-semibold tracking-tight">My profile</h1>
+        <div class="card max-w-xl p-6">
+          <div class="mb-8 flex items-center gap-4">
+            <div id="profile-avatar" class="flex h-16 w-16 items-center justify-center rounded-full bg-stone-100 text-xl font-semibold text-stone-700">BS</div>
+            <div class="min-w-0">
+              <p id="profile-display-name" class="truncate font-semibold">BlueShell Member</p>
+              <p id="profile-display-email" class="truncate text-sm text-stone-500">member@blueshell.example</p>
             </div>
           </div>
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label class="text-xs font-semibold text-slate-600 mb-1.5 block">Full Name</label>
-              <input id="pf-name" type="text" placeholder="Your name" class="w-full px-3 py-2.5 rounded-lg border border-slate-200 text-sm focus:outline-none focus:border-brand-400"/>
+              <label for="pf-name" class="label">Full name</label>
+              <input id="pf-name" type="text" placeholder="Your name" class="input" />
             </div>
             <div>
-              <label class="text-xs font-semibold text-slate-600 mb-1.5 block">Email</label>
-              <input id="pf-email" type="email" placeholder="you@email.com" disabled class="w-full px-3 py-2.5 rounded-lg border border-slate-200 text-sm bg-slate-50 text-slate-400"/>
+              <label for="pf-email" class="label">Email</label>
+              <input id="pf-email" type="email" placeholder="you@email.com" class="input disabled:bg-stone-50 disabled:text-stone-400" disabled />
             </div>
             <div>
-              <label class="text-xs font-semibold text-slate-600 mb-1.5 block">Phone</label>
-              <input id="pf-phone" type="tel" placeholder="+91 XXXXX XXXXX" class="w-full px-3 py-2.5 rounded-lg border border-slate-200 text-sm focus:outline-none focus:border-brand-400"/>
+              <label for="pf-phone" class="label">Phone</label>
+              <input id="pf-phone" type="tel" placeholder="+91 XXXXX XXXXX" class="input" />
             </div>
             <div>
-              <label class="text-xs font-semibold text-slate-600 mb-1.5 block">City</label>
-              <input id="pf-city" type="text" placeholder="City" class="w-full px-3 py-2.5 rounded-lg border border-slate-200 text-sm focus:outline-none focus:border-brand-400"/>
+              <label for="pf-city" class="label">City</label>
+              <input id="pf-city" type="text" placeholder="City" class="input" />
             </div>
             <div>
-              <label class="text-xs font-semibold text-slate-600 mb-1.5 block">State</label>
-              <input id="pf-state" type="text" placeholder="State" class="w-full px-3 py-2.5 rounded-lg border border-slate-200 text-sm focus:outline-none focus:border-brand-400"/>
+              <label for="pf-state" class="label">State</label>
+              <input id="pf-state" type="text" placeholder="State" class="input" />
             </div>
             <div>
-              <label class="text-xs font-semibold text-slate-600 mb-1.5 block">Pincode</label>
-              <input id="pf-pincode" type="text" placeholder="Pincode" class="w-full px-3 py-2.5 rounded-lg border border-slate-200 text-sm focus:outline-none focus:border-brand-400"/>
+              <label for="pf-pincode" class="label">Pincode</label>
+              <input id="pf-pincode" type="text" placeholder="Pincode" class="input" />
             </div>
           </div>
           <div id="profile-message" class="mt-2"></div>
-          <button id="save-profile-btn" class="mt-6 bg-brand-600 hover:bg-brand-700 text-white font-semibold px-6 py-2.5 rounded-xl transition text-sm">Save Changes</button>
+          <button id="save-profile-btn" type="button" class="btn btn-primary mt-6">Save changes</button>
         </div>
       </div>
 
       <!-- ===== CHECKOUT TAB ===== -->
       <div id="tab-checkout" class="hidden">
-        <div class="flex items-center gap-2 text-xs font-semibold text-slate-400 mb-6 flex-wrap">
-          <span class="text-brand-600">Cart</span><span>→</span>
-          <span class="text-brand-600">Address</span><span>→</span>
-          <span class="text-brand-600">Delivery</span><span>→</span>
-          <span class="text-brand-600">Payment</span><span>→</span>
-          <span>Confirmation</span>
-        </div>
-        <div class="grid grid-cols-1 lg:grid-cols-[1fr_380px] gap-8">
-          <div class="flex flex-col gap-8">
+        <ol class="mb-6 flex flex-wrap items-center gap-2 text-xs font-medium text-stone-900">
+          <li>Cart</li><li class="text-stone-300"><span data-icon="chevron-right" data-icon-class="w-4 h-4"></span></li>
+          <li>Address</li><li class="text-stone-300"><span data-icon="chevron-right" data-icon-class="w-4 h-4"></span></li>
+          <li>Delivery</li><li class="text-stone-300"><span data-icon="chevron-right" data-icon-class="w-4 h-4"></span></li>
+          <li>Payment</li><li class="text-stone-300"><span data-icon="chevron-right" data-icon-class="w-4 h-4"></span></li>
+          <li class="text-stone-400">Confirmation</li>
+        </ol>
+        <div class="grid grid-cols-1 gap-8 lg:grid-cols-[1fr_380px]">
+          <div class="flex flex-col gap-6">
 
             <!-- Customer Info -->
-            <section class="bg-white border border-slate-200 rounded-2xl p-6">
-              <h2 class="font-display font-bold text-lg text-slate-900 mb-4">Customer Information</h2>
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <input id="ck-fullname" maxlength="200" placeholder="Full Name"  class="px-3 py-2.5 rounded-lg border border-slate-200 text-sm focus:outline-none focus:border-brand-400"/>
-                <input id="ck-email"    type="email" placeholder="Email" class="px-3 py-2.5 rounded-lg border border-slate-200 text-sm focus:outline-none focus:border-brand-400"/>
-                <input id="ck-phone"    type="tel" inputmode="tel" maxlength="15" pattern="[0-9+\-\s]{7,15}" placeholder="Phone"       class="px-3 py-2.5 rounded-lg border border-slate-200 text-sm focus:outline-none focus:border-brand-400 sm:col-span-2"/>
+            <section class="card p-6">
+              <h2 class="mb-4 text-lg font-semibold">Customer information</h2>
+              <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <input id="ck-fullname" maxlength="200" placeholder="Full Name" aria-label="Full Name" class="input" />
+                <input id="ck-email" type="email" placeholder="Email" aria-label="Email" class="input" />
+                <input id="ck-phone" type="tel" inputmode="tel" maxlength="15" pattern="[0-9+\-\s]{7,15}" placeholder="Phone" aria-label="Phone" class="input sm:col-span-2" />
               </div>
             </section>
 
             <!-- Shipping Address -->
-            <section class="bg-white border border-slate-200 rounded-2xl p-6">
-              <h2 class="font-display font-bold text-lg text-slate-900 mb-4">Shipping Address</h2>
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <input id="ck-address" maxlength="200" placeholder="Address"  class="px-3 py-2.5 rounded-lg border border-slate-200 text-sm focus:outline-none focus:border-brand-400 sm:col-span-2"/>
-                <input id="ck-city"    maxlength="200" placeholder="City"     class="px-3 py-2.5 rounded-lg border border-slate-200 text-sm focus:outline-none focus:border-brand-400"/>
-                <input id="ck-state"   maxlength="200" placeholder="State"    class="px-3 py-2.5 rounded-lg border border-slate-200 text-sm focus:outline-none focus:border-brand-400"/>
-                <input id="ck-country" placeholder="Country" value="India" class="px-3 py-2.5 rounded-lg border border-slate-200 text-sm focus:outline-none focus:border-brand-400"/>
-                <input id="ck-pincode" inputmode="numeric" maxlength="6" pattern="\d{6}" placeholder="Pincode"  class="px-3 py-2.5 rounded-lg border border-slate-200 text-sm focus:outline-none focus:border-brand-400"/>
+            <section class="card p-6">
+              <h2 class="mb-4 text-lg font-semibold">Shipping address</h2>
+              <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <input id="ck-address" maxlength="200" placeholder="Address" aria-label="Address" class="input sm:col-span-2" />
+                <input id="ck-city" maxlength="200" placeholder="City" aria-label="City" class="input" />
+                <input id="ck-state" maxlength="200" placeholder="State" aria-label="State" class="input" />
+                <input id="ck-country" value="India" placeholder="Country" aria-label="Country" class="input" />
+                <input id="ck-pincode" inputmode="numeric" maxlength="6" pattern="\d{6}" placeholder="Pincode" aria-label="Pincode" class="input" />
               </div>
             </section>
 
             <!-- Delivery -->
-            <section class="bg-white border border-slate-200 rounded-2xl p-6">
-              <h2 class="font-display font-bold text-lg text-slate-900 mb-4">Delivery</h2>
+            <section class="card p-6">
+              <h2 class="mb-4 text-lg font-semibold">Delivery</h2>
               <div class="flex flex-col gap-3">
-                <button type="button" data-delivery-option="standard" class="border-blue-600 bg-blue-50 border rounded-xl px-4 py-3.5 flex items-center justify-between text-left transition">
-                  <span class="flex items-center gap-3"><span class="radio-dot w-4 h-4 rounded-full border-2 border-brand-600 bg-blue-600"></span><span class="font-medium text-sm text-slate-800">Standard Delivery</span></span>
-                  <span class="text-sm font-semibold text-emerald-600">FREE</span>
+                <button type="button" data-delivery-option="standard" class="flex items-center justify-between rounded-lg border border-stone-900 bg-stone-50 px-4 py-3.5 text-left transition-colors">
+                  <span class="flex items-center gap-3"><span class="radio-dot h-4 w-4 rounded-full border-2 border-stone-900 bg-stone-900 ring-2 ring-inset ring-white"></span><span class="text-sm font-medium">Standard delivery</span></span>
+                  <span class="text-sm font-medium text-emerald-700">Free</span>
                 </button>
-                <button type="button" data-delivery-option="express" class="border-slate-200 border rounded-xl px-4 py-3.5 flex items-center justify-between text-left transition">
-                  <span class="flex items-center gap-3"><span class="radio-dot w-4 h-4 rounded-full border-2 border-slate-300"></span><span class="font-medium text-sm text-slate-800">Express Delivery</span></span>
-                  <span class="text-sm font-semibold text-slate-700">₹99</span>
+                <button type="button" data-delivery-option="express" class="flex items-center justify-between rounded-lg border border-stone-200 px-4 py-3.5 text-left transition-colors">
+                  <span class="flex items-center gap-3"><span class="radio-dot h-4 w-4 rounded-full border-2 border-stone-300"></span><span class="text-sm font-medium">Express delivery</span></span>
+                  <span class="text-sm font-medium text-stone-700">₹99</span>
                 </button>
               </div>
             </section>
 
             <!-- Payment -->
-            <section class="bg-white border border-slate-200 rounded-2xl p-6">
-              <h2 class="font-display font-bold text-lg text-slate-900 mb-1">BlueShell Secure Checkout</h2>
-              <p class="text-xs text-slate-400 mb-5">Choose a payment method</p>
-              <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-6">
-                <button type="button" data-payment-option="upi"        class="relative border border-slate-200 rounded-xl px-4 py-4 flex flex-col items-center gap-2 transition"><span class="payment-check opacity-0 absolute top-2 right-2 text-brand-600 text-xs">✓</span><span class="text-xl">📱</span><span class="text-xs font-semibold text-slate-700">UPI</span></button>
-                <button type="button" data-payment-option="card"       class="relative border border-slate-200 rounded-xl px-4 py-4 flex flex-col items-center gap-2 transition"><span class="payment-check opacity-0 absolute top-2 right-2 text-brand-600 text-xs">✓</span><span class="text-xl">💳</span><span class="text-xs font-semibold text-slate-700">Card</span></button>
-                <button type="button" data-payment-option="netbanking" class="relative border border-slate-200 rounded-xl px-4 py-4 flex flex-col items-center gap-2 transition"><span class="payment-check opacity-0 absolute top-2 right-2 text-brand-600 text-xs">✓</span><span class="text-xl">🏦</span><span class="text-xs font-semibold text-slate-700">Net Banking</span></button>
-                <button type="button" data-payment-option="cod"        class="relative border border-slate-200 rounded-xl px-4 py-4 flex flex-col items-center gap-2 transition"><span class="payment-check opacity-0 absolute top-2 right-2 text-brand-600 text-xs">✓</span><span class="text-xl">💵</span><span class="text-xs font-semibold text-slate-700">Cash on Delivery</span></button>
+            <section class="card p-6">
+              <h2 class="text-lg font-semibold">BlueShell secure checkout</h2>
+              <p class="mb-5 mt-1 text-sm text-stone-500">Choose a payment method</p>
+              <div class="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <label data-payment-option="upi" class="relative cursor-pointer">
+                  <input type="radio" name="payment-method" value="upi" class="peer sr-only" />
+                  <span class="card flex h-full flex-col items-center gap-2 px-4 py-4 text-center text-stone-700 transition-colors hover:border-stone-400 peer-checked:border-stone-900 peer-checked:ring-1 peer-checked:ring-stone-900 peer-focus-visible:ring-2 peer-focus-visible:ring-brand-500 peer-focus-visible:ring-offset-2">
+                    <span data-icon="smartphone" data-icon-class="w-6 h-6"></span>
+                    <span class="text-xs font-medium text-stone-900">UPI</span>
+                  </span>
+                </label>
+                <label data-payment-option="card" class="relative cursor-pointer">
+                  <input type="radio" name="payment-method" value="card" class="peer sr-only" />
+                  <span class="card flex h-full flex-col items-center gap-2 px-4 py-4 text-center text-stone-700 transition-colors hover:border-stone-400 peer-checked:border-stone-900 peer-checked:ring-1 peer-checked:ring-stone-900 peer-focus-visible:ring-2 peer-focus-visible:ring-brand-500 peer-focus-visible:ring-offset-2">
+                    <span data-icon="card" data-icon-class="w-6 h-6"></span>
+                    <span class="text-xs font-medium text-stone-900">Card</span>
+                  </span>
+                </label>
+                <label data-payment-option="netbanking" class="relative cursor-pointer">
+                  <input type="radio" name="payment-method" value="netbanking" class="peer sr-only" />
+                  <span class="card flex h-full flex-col items-center gap-2 px-4 py-4 text-center text-stone-700 transition-colors hover:border-stone-400 peer-checked:border-stone-900 peer-checked:ring-1 peer-checked:ring-stone-900 peer-focus-visible:ring-2 peer-focus-visible:ring-brand-500 peer-focus-visible:ring-offset-2">
+                    <span data-icon="bank" data-icon-class="w-6 h-6"></span>
+                    <span class="text-xs font-medium text-stone-900">Net Banking</span>
+                  </span>
+                </label>
+                <label data-payment-option="cod" class="relative cursor-pointer">
+                  <input type="radio" name="payment-method" value="cod" class="peer sr-only" />
+                  <span class="card flex h-full flex-col items-center gap-2 px-4 py-4 text-center text-stone-700 transition-colors hover:border-stone-400 peer-checked:border-stone-900 peer-checked:ring-1 peer-checked:ring-stone-900 peer-focus-visible:ring-2 peer-focus-visible:ring-brand-500 peer-focus-visible:ring-offset-2">
+                    <span data-icon="cash" data-icon-class="w-6 h-6"></span>
+                    <span class="text-xs font-medium text-stone-900">Cash on Delivery</span>
+                  </span>
+                </label>
               </div>
               <!-- UPI panel -->
               <div data-payment-panel="upi" class="hidden">
-                <label class="text-xs font-semibold text-slate-600 mb-1.5 block">UPI ID</label>
-                <div class="flex gap-2 mb-2">
-                  <input id="upi-id" placeholder="example@upi" class="flex-1 px-3 py-2.5 rounded-lg border border-slate-200 text-sm focus:outline-none focus:border-brand-400"/>
-                  <button id="verify-upi-btn" type="button" class="bg-slate-900 hover:bg-brand-600 text-white text-sm font-semibold px-4 py-2.5 rounded-lg transition">Verify UPI</button>
+                <label for="upi-id" class="label">UPI ID</label>
+                <div class="mb-2 flex gap-2">
+                  <input id="upi-id" placeholder="example@upi" class="input flex-1" />
+                  <button id="verify-upi-btn" type="button" class="btn btn-secondary">Verify UPI</button>
                 </div>
                 <div id="upi-verify-message" class="mb-4"></div>
-                <div class="flex gap-3 flex-wrap">
-                  <span class="px-3 py-2 rounded-lg border border-slate-200 text-xs font-medium text-slate-600">Google Pay</span>
-                  <span class="px-3 py-2 rounded-lg border border-slate-200 text-xs font-medium text-slate-600">PhonePe</span>
-                  <span class="px-3 py-2 rounded-lg border border-slate-200 text-xs font-medium text-slate-600">Paytm</span>
-                  <span class="px-3 py-2 rounded-lg border border-slate-200 text-xs font-medium text-slate-600">BHIM</span>
+                <div class="flex flex-wrap gap-3">
+                  <span class="rounded-lg border border-stone-200 px-3 py-2 text-xs font-medium text-stone-600">Google Pay</span>
+                  <span class="rounded-lg border border-stone-200 px-3 py-2 text-xs font-medium text-stone-600">PhonePe</span>
+                  <span class="rounded-lg border border-stone-200 px-3 py-2 text-xs font-medium text-stone-600">Paytm</span>
+                  <span class="rounded-lg border border-stone-200 px-3 py-2 text-xs font-medium text-stone-600">BHIM</span>
                 </div>
               </div>
               <!-- Card panel -->
               <div data-payment-panel="card" class="hidden">
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <input id="card-number" name="card-number-input" placeholder="XXXX XXXX XXXX XXXX" class="sm:col-span-2 px-3 py-2.5 rounded-lg border border-slate-200 text-sm focus:outline-none focus:border-brand-400"/>
-                  <input id="card-expiry" name="card-expiry-input" placeholder="MM / YY" class="px-3 py-2.5 rounded-lg border border-slate-200 text-sm focus:outline-none focus:border-brand-400"/>
-                  <input id="card-cvv" placeholder="CVV" maxlength="4" type="password" class="px-3 py-2.5 rounded-lg border border-slate-200 text-sm focus:outline-none focus:border-brand-400"/>
-                  <input id="card-name" placeholder="Cardholder Name" class="sm:col-span-2 px-3 py-2.5 rounded-lg border border-slate-200 text-sm focus:outline-none focus:border-brand-400"/>
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <input id="card-number" name="card-number-input" placeholder="XXXX XXXX XXXX XXXX" aria-label="Card number" class="input sm:col-span-2" />
+                  <input id="card-expiry" name="card-expiry-input" placeholder="MM/YY" aria-label="Expiry date" class="input" />
+                  <input id="card-cvv" placeholder="CVV" aria-label="CVV" maxlength="4" type="password" class="input" />
+                  <input id="card-name" placeholder="Cardholder name" aria-label="Cardholder name" class="input sm:col-span-2" />
                 </div>
-                <p class="text-[11px] text-slate-400 mt-2">🔒 Frontend demo only — card details are never stored.</p>
+                <p class="mt-3 flex items-center gap-1.5 text-xs text-stone-500"><span data-icon="shield" data-icon-class="w-4 h-4"></span> Frontend demo only. Card details are never stored.</p>
               </div>
               <!-- Net Banking panel -->
               <div data-payment-panel="netbanking" class="hidden">
-                <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                  <button type="button" data-bank-option class="border border-slate-200 rounded-lg px-3 py-3 text-sm font-medium text-slate-700 hover:border-brand-400">SBI</button>
-                  <button type="button" data-bank-option class="border border-slate-200 rounded-lg px-3 py-3 text-sm font-medium text-slate-700 hover:border-brand-400">HDFC Bank</button>
-                  <button type="button" data-bank-option class="border border-slate-200 rounded-lg px-3 py-3 text-sm font-medium text-slate-700 hover:border-brand-400">ICICI Bank</button>
-                  <button type="button" data-bank-option class="border border-slate-200 rounded-lg px-3 py-3 text-sm font-medium text-slate-700 hover:border-brand-400">Axis Bank</button>
-                  <button type="button" data-bank-option class="border border-slate-200 rounded-lg px-3 py-3 text-sm font-medium text-slate-700 hover:border-brand-400">Other Banks</button>
+                <div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                  <button type="button" data-bank-option aria-pressed="false" class="rounded-lg border border-stone-300 px-3 py-3 text-sm font-medium text-stone-700 transition-colors hover:border-stone-500">SBI</button>
+                  <button type="button" data-bank-option aria-pressed="false" class="rounded-lg border border-stone-300 px-3 py-3 text-sm font-medium text-stone-700 transition-colors hover:border-stone-500">HDFC Bank</button>
+                  <button type="button" data-bank-option aria-pressed="false" class="rounded-lg border border-stone-300 px-3 py-3 text-sm font-medium text-stone-700 transition-colors hover:border-stone-500">ICICI Bank</button>
+                  <button type="button" data-bank-option aria-pressed="false" class="rounded-lg border border-stone-300 px-3 py-3 text-sm font-medium text-stone-700 transition-colors hover:border-stone-500">Axis Bank</button>
+                  <button type="button" data-bank-option aria-pressed="false" class="rounded-lg border border-stone-300 px-3 py-3 text-sm font-medium text-stone-700 transition-colors hover:border-stone-500">Other Banks</button>
                 </div>
               </div>
               <!-- COD panel -->
               <div data-payment-panel="cod" class="hidden">
-                <p class="text-sm font-semibold text-slate-800 mb-1">Cash on Delivery</p>
-                <p class="text-sm text-slate-500 mb-2">Pay when your BlueShell order arrives.</p>
-                <p class="text-xs text-slate-400">COD Fee: ₹40 · Available for most pincodes.</p>
+                <p class="mb-1 text-sm font-medium">Cash on Delivery</p>
+                <p class="mb-2 text-sm text-stone-500">Pay when your BlueShell order arrives.</p>
+                <p class="text-xs text-stone-500">COD fee: ₹40. Available for most pincodes.</p>
               </div>
             </section>
           </div>
 
           <!-- Order summary sidebar -->
-          <aside class="bg-white border border-slate-200 rounded-2xl p-6 h-fit lg:sticky lg:top-24">
-            <h2 class="font-display font-bold text-lg text-slate-900 mb-4">Order Summary</h2>
+          <aside class="card h-fit p-6 lg:sticky lg:top-24">
+            <h2 class="mb-4 text-lg font-semibold">Order summary</h2>
             <div id="checkout-items-mini" class="mb-4 max-h-48 overflow-y-auto"></div>
-            <div class="cart-summary-values flex flex-col gap-2 mb-5"></div>
-            <button id="pay-now-btn" class="w-full bg-brand-600 hover:bg-brand-700 text-white font-semibold py-3.5 rounded-xl transition flex items-center justify-center gap-2">
-              🔒 Pay <span class="checkout-pay-amount">₹0</span> Securely
+            <dl class="cart-summary-values mb-5 flex flex-col gap-2"></dl>
+            <button id="pay-now-btn" type="button" class="btn btn-primary btn-lg w-full">
+              <span data-icon="shield" data-icon-class="w-5 h-5"></span><span>Pay <span class="checkout-pay-amount">₹0</span> securely</span>
             </button>
           </aside>
         </div>
@@ -425,102 +327,64 @@
 
       <!-- ===== SUCCESS TAB ===== -->
       <div id="tab-success" class="hidden">
-        <div class="max-w-lg mx-auto py-10 text-center">
-          <div class="w-20 h-20 rounded-full bg-emerald-100 text-emerald-600 text-3xl flex items-center justify-center mx-auto mb-6">✓</div>
-          <h1 class="font-display text-2xl font-bold text-slate-900 mb-2">Payment Successful</h1>
-          <p class="text-slate-500 mb-8">Thank you for shopping with BlueShell!</p>
-          <div class="bg-white border border-slate-200 rounded-2xl p-6 text-left flex flex-col gap-3 mb-8">
-            <div class="flex justify-between text-sm"><span class="text-slate-500">Order ID</span><span id="success-order-id" class="font-semibold text-slate-900"></span></div>
-            <div class="flex justify-between text-sm"><span class="text-slate-500">Amount Paid</span><span id="success-amount" class="font-semibold text-slate-900"></span></div>
-            <div class="flex justify-between text-sm"><span class="text-slate-500">Est. Delivery</span><span id="success-delivery" class="font-semibold text-slate-900"></span></div>
+        <div class="mx-auto max-w-lg py-10 text-center">
+          <div class="mx-auto mb-6 flex h-16 w-16 items-center justify-center rounded-full bg-emerald-50 text-emerald-700"><span data-icon="check" data-icon-class="w-8 h-8"></span></div>
+          <h1 class="mb-2 text-2xl font-semibold tracking-tight">Payment successful</h1>
+          <p class="mb-8 text-stone-500">Thank you for shopping with BlueShell.</p>
+          <div class="card mb-8 flex flex-col gap-3 p-6 text-left">
+            <div class="flex justify-between gap-4 text-sm"><span class="text-stone-500">Order ID</span><span id="success-order-id" class="break-all font-medium"></span></div>
+            <div class="flex justify-between gap-4 text-sm"><span class="text-stone-500">Amount paid</span><span id="success-amount" class="font-medium"></span></div>
+            <div class="flex justify-between gap-4 text-sm"><span class="text-stone-500">Est. delivery</span><span id="success-delivery" class="font-medium"></span></div>
           </div>
           <div class="flex flex-col gap-3">
-            <button data-tab="tracking" class="bg-brand-600 hover:bg-brand-700 text-white font-semibold py-3.5 rounded-xl transition">Track Order</button>
-            <a href="index.html" class="border border-slate-300 text-slate-700 font-semibold py-3.5 rounded-xl transition block">Continue Shopping</a>
-            <button id="print-invoice-btn" class="text-brand-600 font-semibold py-2 text-sm hover:underline">Print Invoice</button>
+            <button type="button" data-tab="tracking" class="btn btn-primary btn-lg">Track order</button>
+            <a href="index.html" class="btn btn-secondary btn-lg">Continue shopping</a>
+            <button id="print-invoice-btn" type="button" class="link py-2 text-sm">Print invoice</button>
           </div>
         </div>
       </div>
 
       <!-- ===== FAILED TAB ===== -->
       <div id="tab-failed" class="hidden">
-        <div class="max-w-lg mx-auto py-10 text-center">
-          <div class="w-20 h-20 rounded-full bg-red-100 text-red-600 text-3xl flex items-center justify-center mx-auto mb-6">✕</div>
-          <h1 class="font-display text-2xl font-bold text-slate-900 mb-2">Payment Failed</h1>
-          <p class="text-slate-500 mb-8">Your payment could not be completed. Please try again or choose another payment method.</p>
+        <div class="mx-auto max-w-lg py-10 text-center">
+          <div class="mx-auto mb-6 flex h-16 w-16 items-center justify-center rounded-full bg-red-50 text-red-700"><span data-icon="x" data-icon-class="w-8 h-8"></span></div>
+          <h1 class="mb-2 text-2xl font-semibold tracking-tight">Payment failed</h1>
+          <p class="mb-8 text-stone-500">Your payment could not be completed. Please try again or choose another payment method.</p>
           <div class="flex flex-col gap-3">
-            <button id="retry-payment-btn"  class="bg-brand-600 hover:bg-brand-700 text-white font-semibold py-3.5 rounded-xl transition">Try Again</button>
-            <button id="change-payment-btn" class="border border-slate-300 text-slate-700 font-semibold py-3.5 rounded-xl transition">Change Payment Method</button>
+            <button id="retry-payment-btn" type="button" class="btn btn-primary btn-lg">Try again</button>
+            <button id="change-payment-btn" type="button" class="btn btn-secondary btn-lg">Change payment method</button>
           </div>
         </div>
       </div>
 
       <!-- ===== INVOICE TAB ===== -->
       <div id="tab-invoice" class="hidden">
-        <div class="flex justify-between items-center mb-6 print-hide">
-          <h1 class="font-display text-2xl font-bold text-slate-900">Invoice</h1>
-          <button id="print-invoice-btn-2" class="bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold px-5 py-2.5 rounded-xl transition">Print Invoice</button>
+        <div class="print-hide mb-6 flex items-center justify-between">
+          <h1 class="text-2xl font-semibold tracking-tight">Invoice</h1>
+          <button id="print-invoice-btn-2" type="button" class="btn btn-primary">Print invoice</button>
         </div>
-        <div id="invoice-content" class="bg-white border border-slate-200 rounded-2xl p-8"></div>
+        <div id="invoice-content" class="card p-6 sm:p-8"></div>
       </div>
 
     </div><!-- /content panels -->
-  </div><!-- /grid -->
+  </div><!-- /layout -->
 </div><!-- /wrapper -->
 
-<!-- Quick View Modal -->
-<div id="quickview-modal" class="hidden fixed inset-0 z-[70] flex items-center justify-center p-4 print-hide">
-  <div id="quickview-overlay" class="absolute inset-0 bg-black/50 backdrop-blur-sm"></div>
-  <div class="relative bg-white rounded-3xl max-w-3xl w-full max-h-[90vh] overflow-y-auto p-6 sm:p-8">
-    <button id="quickview-close" class="absolute top-5 right-5 w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center">✕</button>
-    <div id="quickview-body"></div>
-  </div>
-</div>
-
 <!-- Payment Processing Modal -->
-<div id="processing-modal" class="hidden fixed inset-0 z-[80] flex items-center justify-center bg-black/60 print-hide">
-  <div class="bg-white rounded-2xl px-10 py-10 text-center flex flex-col items-center gap-4">
-    <div class="w-12 h-12 border-4 border-brand-200 border-t-brand-600 rounded-full animate-spin"></div>
-    <p class="font-semibold text-slate-900">Processing Payment…</p>
-    <p class="text-sm text-slate-500">Please wait.</p>
+<div id="processing-modal" class="print-hide fixed inset-0 z-[80] flex hidden items-center justify-center bg-stone-900/50">
+  <div class="card flex flex-col items-center gap-4 px-10 py-10 text-center shadow-xl" role="status">
+    <div class="h-10 w-10 animate-spin rounded-full border-4 border-stone-200 border-t-stone-900"></div>
+    <p class="font-medium">Processing payment...</p>
+    <p class="text-sm text-stone-500">Please wait.</p>
   </div>
 </div>
 
-<!-- Footer -->
-<footer class="bg-slate-900 text-slate-300 py-14 mt-6 print-hide">
-  <div class="mx-auto w-full max-w-[1440px] px-6 lg:px-10 grid grid-cols-2 sm:grid-cols-4 gap-8 text-sm">
-    <div class="col-span-2 sm:col-span-1">
-      <p class="font-display font-bold text-white text-lg mb-3">BlueShell</p>
-      <p class="text-slate-400 text-sm leading-relaxed">Premium everyday essentials, curated for modern living.</p>
-    </div>
-    <div>
-      <p class="font-semibold text-white mb-3">Shop</p>
-      <ul class="flex flex-col gap-2 text-slate-400">
-        <li><a href="shop.html"         class="hover:text-white">All Products</a></li>
-        <li><a href="new-arrivals.html" class="hover:text-white">New Arrivals</a></li>
-        <li><a href="best-sellers.html" class="hover:text-white">Best Sellers</a></li>
-        <li><a href="deals.html"        class="hover:text-white">Deals</a></li>
-      </ul>
-    </div>
-    <div>
-      <p class="font-semibold text-white mb-3">Support</p>
-      <ul class="flex flex-col gap-2 text-slate-400">
-        <li><a href="account.html#orders" class="hover:text-white">Track Order</a></li>
-        <li><a href="contact.html"        class="hover:text-white">Returns</a></li>
-        <li><a href="contact.html"        class="hover:text-white">Contact Us</a></li>
-      </ul>
-    </div>
-    <div>
-      <p class="font-semibold text-white mb-3">Company</p>
-      <ul class="flex flex-col gap-2 text-slate-400">
-        <li><a href="about.html"   class="hover:text-white">About</a></li>
-        <li><a href="contact.html" class="hover:text-white">Contact</a></li>
-      </ul>
-    </div>
-  </div>
-  <p class="text-center text-slate-500 text-xs mt-10">© 2026 BlueShell. All rights reserved.</p>
-</footer>
+</main>
 
+<div id="site-footer"></div>
+
+<script src="assets/icons.js"></script>
+<script src="assets/layout.js"></script>
 <script src="shared.js"></script>
 <script src="account.js"></script>
 </body>
