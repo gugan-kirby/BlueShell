@@ -1,0 +1,10 @@
+/* Cloudflare Workers: serves the static storefront in frontend/.
+   The Express + MongoDB API (backend/) is not deployed here; host it separately
+   and set PRODUCTION_API_BASE in frontend/shared.js. */
+{
+  "name": "blueshell",
+  "compatibility_date": "2025-09-01",
+  "assets": {
+    "directory": "./frontend"
+  }
+}

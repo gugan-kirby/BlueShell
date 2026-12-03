@@ -8,6 +8,7 @@ node_modules/
 
 # Local tooling
 .claude/
+.wrangler/
 .vscode/
 .idea/
 

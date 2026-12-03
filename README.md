@@ -28,6 +28,10 @@ Set in `backend/.env` (never commit it). See `backend/.env.example`.
 | `ADMIN_EMAIL` | Email of the admin account created by `npm run seed`. |
 | `ADMIN_PASSWORD` | Password of that admin account. Use a strong, unique value. |
 
+## Deploy (Cloudflare)
+
+`wrangler.jsonc` deploys only the static storefront in `frontend/` as a Cloudflare Worker (static assets). The Express API can't run on Workers. Host it separately (e.g. Render, Railway or a VPS) and set `PRODUCTION_API_BASE` in `frontend/shared.js` to its URL, such as `https://api.example.com/api`. Until then, the deployed pages load but API calls fail.
+
 ## Test
 
 ```bash
