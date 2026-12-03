@@ -672,6 +672,9 @@ document.addEventListener("DOMContentLoaded", async () => {
   renderStaticIcons();
   updateSidebarAuth();
   showTab(readHashTab());
+  /* Links to account.html#cart (header icons, "Go to cart") only change the hash
+     when we are already on this page, so switch tabs on hashchange too. */
+  window.addEventListener("hashchange", () => showTab(readHashTab()));
 
   document.body.addEventListener("click", async (e) => {
     // sidebar tab nav
