@@ -195,12 +195,6 @@ const categoryMeta = [
   { name: "Sports",      icon: "dumbbell" },
 ];
 
-const testimonials = [
-  { name: "Ananya Rao",   rating: 5, text: "The quality feels genuinely premium and delivery was faster than I expected. BlueShell is now my default for everyday shopping.", verified: true },
-  { name: "Karthik Iyer", rating: 5, text: "Easy returns made me trust the brand instantly. Ordered a jacket that didn't fit and the exchange was painless.", verified: true },
-  { name: "Meera Nair",   rating: 4, text: "Great range of products and the checkout experience is the smoothest I've used on any store this size.", verified: true },
-];
-
 const COUPONS = {
   BLUESHELL10: 0.10,
   WELCOME20:   0.20,

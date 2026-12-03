@@ -14,77 +14,61 @@
 
 
 <main id="main">
-  <!-- Hero -->
-  <section class="relative overflow-hidden py-20 min-h-[260px] flex items-center">
-    <!-- Background image -->
-    <div class="absolute inset-0">
-      <img src="https://images.unsplash.com/photo-1423666639041-f56000c27a9a?w=1400&q=90&fit=crop" alt="" class="w-full h-full object-cover" />
-      <div class="absolute inset-0 bg-gradient-to-br from-slate-950/96 via-slate-900/85 to-slate-700/55"></div>
-    </div>
-    <!-- Content -->
-    <div class="relative z-10 mx-auto w-full max-w-[1440px] px-6 lg:px-10 text-center">
-      <h1 class="font-display text-4xl sm:text-5xl font-extrabold text-white mb-3" style="text-shadow:0 2px 20px rgba(0,0,0,0.8)">Get in Touch</h1>
-      <p class="text-white text-sm sm:text-base max-w-md mx-auto font-medium" style="text-shadow:0 1px 10px rgba(0,0,0,0.65)">Have a question, feedback, or need help with your order? We're here for you.</p>
-    </div>
-  </section>
+  <div class="container-page pt-10 pb-16">
+    <nav aria-label="Breadcrumb" class="text-sm text-stone-500"><a href="index.html" class="hover:text-stone-900">Home</a> <span class="mx-1">/</span> <span class="text-stone-900">Contact</span></nav>
+    <h1 class="mt-3 text-3xl font-semibold tracking-tight">Get in touch</h1>
+    <p class="mt-2 text-stone-500">Have a question, feedback, or need help with your order? We're here for you.</p>
 
-  <!-- Contact info + form -->
-  <section class="py-16">
-    <div class="mx-auto w-full max-w-[1440px] px-6 lg:px-10 grid grid-cols-1 lg:grid-cols-[340px_1fr] gap-10">
+    <div class="mt-10 grid grid-cols-1 gap-10 lg:grid-cols-[340px_1fr] lg:gap-14">
+      <ul class="flex flex-col gap-6">
+        <li class="flex gap-4">
+          <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-stone-100 text-stone-700"><span data-icon="mail" data-icon-class="w-5 h-5"></span></div>
+          <div>
+            <p class="font-medium">Email us</p>
+            <p class="text-sm text-stone-600">support@blueshell.example</p>
+            <p class="mt-0.5 text-xs text-stone-500">We reply within 24 hours.</p>
+          </div>
+        </li>
+        <li class="flex gap-4">
+          <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-stone-100 text-stone-700"><span data-icon="phone" data-icon-class="w-5 h-5"></span></div>
+          <div>
+            <p class="font-medium">Call us</p>
+            <p class="text-sm text-stone-600">+91 98765 43210</p>
+          </div>
+        </li>
+        <li class="flex gap-4">
+          <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-stone-100 text-stone-700"><span data-icon="map-pin" data-icon-class="w-5 h-5"></span></div>
+          <div>
+            <p class="font-medium">Address</p>
+            <p class="text-sm text-stone-600">12 Commerce Way, Koramangala<br />Bengaluru, Karnataka 560034</p>
+          </div>
+        </li>
+        <li class="flex gap-4">
+          <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-stone-100 text-stone-700"><span data-icon="clock" data-icon-class="w-5 h-5"></span></div>
+          <div>
+            <p class="font-medium">Hours</p>
+            <p class="text-sm text-stone-600">Mon to Sat, 9 AM to 7 PM IST</p>
+          </div>
+        </li>
+      </ul>
 
-      <!-- Info cards -->
-      <div class="flex flex-col gap-5">
-        <div class="bg-white rounded-2xl border border-slate-200 p-6 flex gap-4 items-start">
-          <div class="w-11 h-11 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center shrink-0 text-xl">📧</div>
-          <div>
-            <p class="font-semibold text-slate-900 mb-1">Email Us</p>
-            <p class="text-sm text-slate-500">support@blueshell.example</p>
-            <p class="text-xs text-slate-400 mt-1">We reply within 24 hours.</p>
-          </div>
-        </div>
-        <div class="bg-white rounded-2xl border border-slate-200 p-6 flex gap-4 items-start">
-          <div class="w-11 h-11 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center shrink-0 text-xl">📞</div>
-          <div>
-            <p class="font-semibold text-slate-900 mb-1">Call Us</p>
-            <p class="text-sm text-slate-500">+91 98765 43210</p>
-            <p class="text-xs text-slate-400 mt-1">Mon – Sat, 9 AM – 7 PM IST</p>
-          </div>
-        </div>
-        <div class="bg-white rounded-2xl border border-slate-200 p-6 flex gap-4 items-start">
-          <div class="w-11 h-11 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center shrink-0 text-xl">💬</div>
-          <div>
-            <p class="font-semibold text-slate-900 mb-1">Live Chat</p>
-            <p class="text-sm text-slate-500">Available in-app and on our website.</p>
-            <p class="text-xs text-slate-400 mt-1">Typical response under 5 minutes.</p>
-          </div>
-        </div>
-        <div class="bg-white rounded-2xl border border-slate-200 p-6 flex gap-4 items-start">
-          <div class="w-11 h-11 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center shrink-0 text-xl">📍</div>
-          <div>
-            <p class="font-semibold text-slate-900 mb-1">Address</p>
-            <p class="text-sm text-slate-500">12 Commerce Way, Koramangala<br/>Bengaluru, Karnataka 560034</p>
-          </div>
-        </div>
-      </div>
-
-      <!-- Contact form -->
-      <div class="bg-white rounded-2xl border border-slate-200 p-8">
-        <h2 class="font-display font-bold text-xl text-slate-900 mb-6">Send a Message</h2>
-        <form id="contact-form" class="flex flex-col gap-4">
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div class="card p-6 sm:p-8">
+        <h2 class="text-lg font-semibold">Send a message</h2>
+        <form id="contact-form" class="mt-6 flex flex-col gap-4">
+          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label class="text-xs font-semibold text-slate-600 mb-1.5 block">Full Name</label>
-              <input id="contact-name" type="text" placeholder="Your name" class="w-full px-3 py-2.5 rounded-lg border border-slate-200 text-sm focus:outline-none focus:border-brand-400" />
+              <label for="contact-name" class="label">Full name</label>
+              <input id="contact-name" type="text" placeholder="Your name" class="input" />
             </div>
             <div>
-              <label class="text-xs font-semibold text-slate-600 mb-1.5 block">Email Address</label>
-              <input id="contact-email" type="email" placeholder="you@example.com" class="w-full px-3 py-2.5 rounded-lg border border-slate-200 text-sm focus:outline-none focus:border-brand-400" />
+              <label for="contact-email" class="label">Email address</label>
+              <input id="contact-email" type="email" placeholder="you@example.com" class="input" />
             </div>
           </div>
           <div>
-            <label class="text-xs font-semibold text-slate-600 mb-1.5 block">Subject</label>
-            <select id="contact-subject" class="w-full px-3 py-2.5 rounded-lg border border-slate-200 text-sm focus:outline-none focus:border-brand-400 bg-white">
-              <option value="">Select a topic…</option>
+            <label for="contact-subject" class="label">Subject</label>
+            <select id="contact-subject" class="input">
+              <option value="">Select a topic</option>
               <option value="Order / Tracking">Order / Tracking</option>
               <option value="Return / Refund">Return / Refund</option>
               <option value="Product Question">Product Question</option>
@@ -93,72 +77,56 @@
             </select>
           </div>
           <div>
-            <label class="text-xs font-semibold text-slate-600 mb-1.5 block">Message</label>
-            <textarea id="contact-message" rows="5" placeholder="Describe your query in detail…" class="w-full px-3 py-2.5 rounded-lg border border-slate-200 text-sm focus:outline-none focus:border-brand-400 resize-none"></textarea>
+            <label for="contact-message" class="label">Message</label>
+            <textarea id="contact-message" rows="5" placeholder="Describe your query in detail" class="input resize-none"></textarea>
           </div>
           <div id="contact-form-message"></div>
-          <button id="contact-submit-btn" type="submit" class="bg-brand-600 hover:bg-brand-700 text-white font-semibold py-3.5 rounded-xl transition">Send Message</button>
+          <button id="contact-submit-btn" type="submit" class="btn btn-primary btn-lg">Send message</button>
         </form>
       </div>
     </div>
-  </section>
+  </div>
 
   <!-- FAQ -->
-  <section class="py-16 bg-white">
-    <div class="mx-auto w-full max-w-3xl px-6 lg:px-10">
-      <h2 class="font-display text-2xl font-bold text-slate-900 mb-8 text-center">Frequently Asked Questions</h2>
-      <div class="flex flex-col gap-3">
-
-        <div class="bg-[#F5F7FB] rounded-2xl border border-slate-200">
-          <button data-faq-toggle="faq1" class="w-full flex items-center justify-between px-5 py-4 text-left">
-            <span class="font-semibold text-sm text-slate-900">How do I track my order?</span>
-            <span data-faq-icon class="text-slate-500 font-bold text-lg leading-none">+</span>
+  <section class="border-t border-stone-200 bg-white">
+    <div class="container-page section">
+      <h2 class="section-heading">Frequently asked questions</h2>
+      <div class="mt-8 flex max-w-3xl flex-col gap-3">
+        <div class="card">
+          <button data-faq-toggle="faq1" type="button" aria-expanded="false" aria-controls="faq1" class="flex w-full items-center justify-between gap-4 px-5 py-4 text-left">
+            <span class="text-sm font-medium">How do I track my order?</span>
+            <span data-faq-icon class="shrink-0 text-stone-500 transition-transform"><span data-icon="chevron-down" data-icon-class="w-4 h-4"></span></span>
           </button>
-          <div id="faq1" data-faq-panel class="hidden px-5 pb-4 text-sm text-slate-600 leading-relaxed">
-            After placing your order you'll receive a confirmation email with a tracking link. You can also visit the Account page → Orders to track your shipment in real time.
-          </div>
+          <div id="faq1" data-faq-panel class="hidden px-5 pb-4 text-sm leading-relaxed text-stone-600">After placing your order you'll receive a confirmation email with a tracking link. You can also visit your account and open Orders to track your shipment.</div>
         </div>
-
-        <div class="bg-[#F5F7FB] rounded-2xl border border-slate-200">
-          <button data-faq-toggle="faq2" class="w-full flex items-center justify-between px-5 py-4 text-left">
-            <span class="font-semibold text-sm text-slate-900">What is the return policy?</span>
-            <span data-faq-icon class="text-slate-500 font-bold text-lg leading-none">+</span>
+        <div class="card">
+          <button data-faq-toggle="faq2" type="button" aria-expanded="false" aria-controls="faq2" class="flex w-full items-center justify-between gap-4 px-5 py-4 text-left">
+            <span class="text-sm font-medium">What is the return policy?</span>
+            <span data-faq-icon class="shrink-0 text-stone-500 transition-transform"><span data-icon="chevron-down" data-icon-class="w-4 h-4"></span></span>
           </button>
-          <div id="faq2" data-faq-panel class="hidden px-5 pb-4 text-sm text-slate-600 leading-relaxed">
-            We offer a 7-day easy return policy. Items must be unused and in original packaging. Initiate a return from your Account page and our team will arrange a pickup.
-          </div>
+          <div id="faq2" data-faq-panel class="hidden px-5 pb-4 text-sm leading-relaxed text-stone-600">We offer a 7-day easy return policy. Items must be unused and in original packaging. Initiate a return from your account page and our team will arrange a pickup.</div>
         </div>
-
-        <div class="bg-[#F5F7FB] rounded-2xl border border-slate-200">
-          <button data-faq-toggle="faq3" class="w-full flex items-center justify-between px-5 py-4 text-left">
-            <span class="font-semibold text-sm text-slate-900">How long does delivery take?</span>
-            <span data-faq-icon class="text-slate-500 font-bold text-lg leading-none">+</span>
+        <div class="card">
+          <button data-faq-toggle="faq3" type="button" aria-expanded="false" aria-controls="faq3" class="flex w-full items-center justify-between gap-4 px-5 py-4 text-left">
+            <span class="text-sm font-medium">How long does delivery take?</span>
+            <span data-faq-icon class="shrink-0 text-stone-500 transition-transform"><span data-icon="chevron-down" data-icon-class="w-4 h-4"></span></span>
           </button>
-          <div id="faq3" data-faq-panel class="hidden px-5 pb-4 text-sm text-slate-600 leading-relaxed">
-            Standard delivery takes 4–6 business days. Express delivery (selected at checkout) typically arrives within 1–2 business days for metro cities.
-          </div>
+          <div id="faq3" data-faq-panel class="hidden px-5 pb-4 text-sm leading-relaxed text-stone-600">Standard delivery takes 4 to 6 business days. Express delivery (selected at checkout) typically arrives within 1 to 2 business days for metro cities.</div>
         </div>
-
-        <div class="bg-[#F5F7FB] rounded-2xl border border-slate-200">
-          <button data-faq-toggle="faq4" class="w-full flex items-center justify-between px-5 py-4 text-left">
-            <span class="font-semibold text-sm text-slate-900">Are the coupon codes combinable?</span>
-            <span data-faq-icon class="text-slate-500 font-bold text-lg leading-none">+</span>
+        <div class="card">
+          <button data-faq-toggle="faq4" type="button" aria-expanded="false" aria-controls="faq4" class="flex w-full items-center justify-between gap-4 px-5 py-4 text-left">
+            <span class="text-sm font-medium">Are the coupon codes combinable?</span>
+            <span data-faq-icon class="shrink-0 text-stone-500 transition-transform"><span data-icon="chevron-down" data-icon-class="w-4 h-4"></span></span>
           </button>
-          <div id="faq4" data-faq-panel class="hidden px-5 pb-4 text-sm text-slate-600 leading-relaxed">
-            Only one coupon code can be applied per order. If you have multiple codes, choose the one that gives you the best saving.
-          </div>
+          <div id="faq4" data-faq-panel class="hidden px-5 pb-4 text-sm leading-relaxed text-stone-600">Only one coupon code can be applied per order. If you have multiple codes, choose the one that gives you the best saving.</div>
         </div>
-
-        <div class="bg-[#F5F7FB] rounded-2xl border border-slate-200">
-          <button data-faq-toggle="faq5" class="w-full flex items-center justify-between px-5 py-4 text-left">
-            <span class="font-semibold text-sm text-slate-900">Is Cash on Delivery available everywhere?</span>
-            <span data-faq-icon class="text-slate-500 font-bold text-lg leading-none">+</span>
+        <div class="card">
+          <button data-faq-toggle="faq5" type="button" aria-expanded="false" aria-controls="faq5" class="flex w-full items-center justify-between gap-4 px-5 py-4 text-left">
+            <span class="text-sm font-medium">Is Cash on Delivery available everywhere?</span>
+            <span data-faq-icon class="shrink-0 text-stone-500 transition-transform"><span data-icon="chevron-down" data-icon-class="w-4 h-4"></span></span>
           </button>
-          <div id="faq5" data-faq-panel class="hidden px-5 pb-4 text-sm text-slate-600 leading-relaxed">
-            COD is available for most pincodes across India. A small convenience fee of ₹40 applies. Enter your pincode at checkout to confirm availability.
-          </div>
+          <div id="faq5" data-faq-panel class="hidden px-5 pb-4 text-sm leading-relaxed text-stone-600">COD is available for most pincodes across India. A small convenience fee of ₹40 applies. Enter your pincode at checkout to confirm availability.</div>
         </div>
-
       </div>
     </div>
   </section>
