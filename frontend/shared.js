@@ -7,8 +7,13 @@
    0. API CONFIG
    Set USE_API = true once the backend is running.
    Set USE_API = false to use the hardcoded fallback data.
+   Set PRODUCTION_API_BASE when the API is hosted separately
+   (e.g. the Cloudflare-hosted frontend), like "https://api.example.com/api".
 --------------------------------------------------------- */
-const API_BASE  = "http://localhost:5000/api";
+const PRODUCTION_API_BASE = "";
+const IS_LOCALHOST        = ["localhost", "127.0.0.1"].includes(location.hostname);
+const API_BASE  = IS_LOCALHOST ? "http://localhost:5000/api"
+                : PRODUCTION_API_BASE || `${location.origin}/api`;   // same origin when Express serves the frontend (Render)
 const USE_API   = true;
 const TOKEN_KEY = "blueshell_token";
 const USER_KEY  = "blueshell_user";
