@@ -20,12 +20,31 @@ const PHONE_RE        = /^[0-9+\-\s]{7,15}$/;
 const STATUSES        = Order.schema.path("status").enumValues;
 const CANCELLABLE     = STATUSES.slice(0, STATUSES.indexOf("Shipped"));
 
-/* Put a claimed cart back; a duplicate key means the user already started a new one */
+/* ── Restore a claimed cart ──
+   Merges into any cart the user created meanwhile: the newer cart's quantities win on
+   overlap, the coupon is carried over only if the newer cart has none, and retries are
+   bounded (a cart that vanishes mid-merge is re-created). Never throws. */
 async function restoreCart(snapshot) {
+  if (!snapshot.items.length) return;
   try {
-    await Cart.create(snapshot);
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        await Cart.create(snapshot);
+        return;
+      } catch (err) {
+        if (err.code !== 11000) throw err;
+      }
+      for (const item of snapshot.items) {
+        await Cart.updateOne({ user: snapshot.user, "items.product": { $ne: item.product } }, { $push: { items: item } });
+      }
+      if (snapshot.coupon) {
+        await Cart.updateOne({ user: snapshot.user, coupon: { $in: [null, ""] } }, { $set: { coupon: snapshot.coupon } });
+      }
+      if (await Cart.exists({ user: snapshot.user })) return;
+    }
+    console.error("restoreCart: gave up for user", snapshot.user);
   } catch (err) {
-    if (err.code !== 11000) throw err;
+    console.error("restoreCart failed:", err);
   }
 }
 
@@ -74,10 +93,13 @@ router.post("/", authenticate, async (req, res) => {
 
     const snapshot = cart.toObject(); /* unpopulated, for restoring the cart on failure */
     let order;
+    let restorable = snapshot; /* narrowed to still-existing products once the cart is populated */
     try {
       await cart.populate("items.product");
       if (cart.items.some((item) => !item.product)) {
-        await restoreCart(snapshot);
+        const live = new Set(cart.items.filter((i) => i.product).map((i) => String(i.product._id)));
+        restorable = { ...snapshot, items: snapshot.items.filter((i) => live.has(String(i.product))) };
+        await restoreCart(restorable);
         return res.status(400).json({ success: false, message: "Some items in your cart are no longer available" });
       }
 
@@ -122,7 +144,7 @@ router.post("/", authenticate, async (req, res) => {
       });
     } catch (err) {
       if (order) await Order.findByIdAndDelete(order._id).catch(() => {});
-      await restoreCart(snapshot).catch(() => {});
+      await restoreCart(restorable);
       throw err;
     }
     res.status(201).json({ success: true, message: "Order placed successfully", data: order });
@@ -194,6 +216,9 @@ const updateStatus = async (req, res) => {
       if (order.paymentStatus === "Pending") order.paymentStatus = "Failed";
     }
     await order.save();
+    if (status === "Cancelled") {
+      await Payment.updateMany({ order: order._id, status: "Pending" }, { status: "Failed" });
+    }
 
     res.json({ success: true, message: `Order marked as ${status}`, data: order });
   } catch (err) {

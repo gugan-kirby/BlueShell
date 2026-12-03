@@ -169,14 +169,14 @@ describe("checkout integrity", () => {
     expect(await Payment.countDocuments()).toBe(1);
   });
 
-  test("a deleted product in the cart is a 400 and the cart survives", async () => {
+  test("a deleted product in the cart is a 400 and is not restored", async () => {
     const me = await createUser();
     const product = await fillCart(me);
     await Product.findByIdAndDelete(product._id);
     const res = await post(me, { shippingAddress: address, paymentMethod: "COD" });
     expect(res.status).toBe(400);
     expect(await Order.countDocuments()).toBe(0);
-    expect((await Cart.findOne({ user: String(me.user._id) })).items).toHaveLength(1);
+    expect(await Cart.findOne({ user: String(me.user._id) })).toBeNull();
   });
 
   test("an empty cart is a 400", async () => {
