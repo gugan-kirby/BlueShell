@@ -10,8 +10,24 @@ const { discountFor }                   = require("../utils/pricing");
 
 const router = express.Router();
 
-const PAYMENT_METHODS = ["COD", "UPI", "Card", "NetBanking"];
+const PAYMENT_METHODS = Order.schema.path("paymentMethod").enumValues;
 const ADDRESS_FIELDS  = ["name", "phone", "street", "city", "state", "pincode"];
+const ADDRESS_MAX_LEN = 200;
+const PINCODE_RE      = /^\d{6}$/;
+const PHONE_RE        = /^[0-9+\-\s]{7,15}$/;
+
+/* Owners may cancel only before the order ships (statuses ahead of "Shipped") */
+const STATUSES        = Order.schema.path("status").enumValues;
+const CANCELLABLE     = STATUSES.slice(0, STATUSES.indexOf("Shipped"));
+
+/* Put a claimed cart back; a duplicate key means the user already started a new one */
+async function restoreCart(snapshot) {
+  try {
+    await Cart.create(snapshot);
+  } catch (err) {
+    if (err.code !== 11000) throw err;
+  }
+}
 
 /* Owner-or-admin lookup; foreign or malformed ids look like missing ones (no id probing) */
 async function findAccessibleOrder(req, buildQuery) {
@@ -40,55 +56,75 @@ router.post("/", authenticate, async (req, res) => {
       return res.status(400).json({ success: false, message: `Shipping address missing: ${missing.join(", ")}` });
     }
     const address = Object.fromEntries(ADDRESS_FIELDS.map((f) => [f, shippingAddress[f].trim()]));
+    if (ADDRESS_FIELDS.some((f) => address[f].length > ADDRESS_MAX_LEN)) {
+      return res.status(400).json({ success: false, message: `Shipping address fields must be at most ${ADDRESS_MAX_LEN} characters` });
+    }
+    if (!PINCODE_RE.test(address.pincode)) {
+      return res.status(400).json({ success: false, message: "Pincode must be 6 digits" });
+    }
+    if (!PHONE_RE.test(address.phone)) {
+      return res.status(400).json({ success: false, message: "Phone must be 7 to 15 digits (digits, +, - and spaces only)" });
+    }
 
-    const cart = await Cart.findOne({ user: userId }).populate("items.product");
-    if (!cart || cart.items.length === 0) {
+    /* Claim the cart atomically: concurrent checkouts can only win it once */
+    const cart = await Cart.findOneAndDelete({ user: userId, "items.0": { $exists: true } });
+    if (!cart) {
       return res.status(400).json({ success: false, message: "Cart is empty" });
     }
 
-    const orderItems = cart.items.map((item) => ({
-      product:  item.product._id,
-      name:     item.product.name,
-      image:    item.product.image,
-      price:    item.price,
-      quantity: item.quantity,
-    }));
+    const snapshot = cart.toObject(); /* unpopulated, for restoring the cart on failure */
+    let order;
+    try {
+      await cart.populate("items.product");
+      if (cart.items.some((item) => !item.product)) {
+        await restoreCart(snapshot);
+        return res.status(400).json({ success: false, message: "Some items in your cart are no longer available" });
+      }
 
-    const itemsPrice     = cart.items.reduce((s, i) => s + i.price * i.quantity, 0);
-    const deliveryFee    = itemsPrice >= 999 ? 0 : 99;
-    const discountAmount = discountFor(cart.coupon, itemsPrice);
-    const totalPrice     = Math.max(0, itemsPrice - discountAmount) + deliveryFee;
+      const orderItems = cart.items.map((item) => ({
+        product:  item.product._id,
+        name:     item.product.name,
+        image:    item.product.image,
+        price:    item.price,
+        quantity: item.quantity,
+      }));
 
-    const order = await Order.create({
-      user:            userId,
-      orderItems,
-      shippingAddress: address,
-      paymentMethod,
-      itemsPrice,
-      deliveryFee,
-      discountAmount,
-      totalPrice,
-      coupon:          cart.coupon || null,
-      status:          "Pending",
-      paymentStatus:   paymentMethod === "COD" ? "Pending" : "Success",
-    });
+      const itemsPrice     = cart.items.reduce((s, i) => s + i.price * i.quantity, 0);
+      const deliveryFee    = itemsPrice >= 999 ? 0 : 99;
+      const discountAmount = discountFor(cart.coupon, itemsPrice);
+      const totalPrice     = Math.max(0, itemsPrice - discountAmount) + deliveryFee;
 
-    /* Simulated gateway: COD stays Pending, everything else succeeds instantly */
-    const transactionId = "TXN" + Date.now() + Math.floor(Math.random() * 1000);
-    await Payment.create({
-      user:           userId,
-      order:          order._id,
-      paymentMethod,
-      amount:         totalPrice,
-      status:         paymentMethod === "COD" ? "Pending" : "Success",
-      transactionId,
-      billingAddress: address,
-      paidAt:         paymentMethod === "COD" ? null : new Date(),
-    });
+      order = await Order.create({
+        user:            userId,
+        orderItems,
+        shippingAddress: address,
+        paymentMethod,
+        itemsPrice,
+        deliveryFee,
+        discountAmount,
+        totalPrice,
+        coupon:          cart.coupon || null,
+        status:          "Pending",
+        paymentStatus:   paymentMethod === "COD" ? "Pending" : "Success",
+      });
 
-    /* Clear the cart after a successful order */
-    await Cart.findOneAndDelete({ user: userId });
-
+      /* Simulated gateway: COD stays Pending, everything else succeeds instantly */
+      const transactionId = "TXN" + Date.now() + Math.floor(Math.random() * 1000);
+      await Payment.create({
+        user:           userId,
+        order:          order._id,
+        paymentMethod,
+        amount:         totalPrice,
+        status:         paymentMethod === "COD" ? "Pending" : "Success",
+        transactionId,
+        billingAddress: address,
+        paidAt:         paymentMethod === "COD" ? null : new Date(),
+      });
+    } catch (err) {
+      if (order) await Order.findByIdAndDelete(order._id).catch(() => {});
+      await restoreCart(snapshot).catch(() => {});
+      throw err;
+    }
     res.status(201).json({ success: true, message: "Order placed successfully", data: order });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
@@ -177,10 +213,14 @@ const cancelOrder = async (req, res) => {
     if (["Delivered", "Cancelled"].includes(order.status)) {
       return res.status(400).json({ success: false, message: `Cannot cancel an order that is already ${order.status}` });
     }
+    if (req.user.role !== "admin" && !CANCELLABLE.includes(order.status)) {
+      return res.status(400).json({ success: false, message: "This order can no longer be cancelled" });
+    }
     order.status = "Cancelled";
     order.cancelledAt = new Date();
     if (order.paymentStatus === "Pending") order.paymentStatus = "Failed";
     await order.save();
+    await Payment.updateMany({ order: order._id, status: "Pending" }, { status: "Failed" });
 
     res.json({ success: true, message: "Order cancelled", data: order });
   } catch (err) {

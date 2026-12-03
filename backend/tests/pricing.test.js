@@ -37,7 +37,7 @@ test("lowering quantity after applying a coupon shrinks the discount at checkout
     .post("/api/orders")
     .set(H)
     .send({
-      shippingAddress: { name: "A", phone: "9", street: "S", city: "C", state: "TN", pincode: "600001" },
+      shippingAddress: { name: "A", phone: "9876543210", street: "S", city: "C", state: "TN", pincode: "600001" },
       paymentMethod: "COD",
     });
   expect(res.status).toBe(201);
@@ -62,7 +62,7 @@ test("a fractional coupon discount is rounded on the order", async () => {
     .post("/api/orders")
     .set(H)
     .send({
-      shippingAddress: { name: "A", phone: "9", street: "S", city: "C", state: "TN", pincode: "600001" },
+      shippingAddress: { name: "A", phone: "9876543210", street: "S", city: "C", state: "TN", pincode: "600001" },
       paymentMethod: "COD",
     });
   expect(res.status).toBe(201);

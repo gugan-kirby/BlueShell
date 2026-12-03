@@ -7,6 +7,8 @@ const { isObjectId }                    = require("../utils/ids");
 
 const router = express.Router();
 
+const PAYMENT_METHODS = Order.schema.path("paymentMethod").enumValues;
+
 /* ══════════════════════════════════════════════════════════
    GET /api/payments/all — all payments (admin dashboard)
 ══════════════════════════════════════════════════════════ */
@@ -37,34 +39,68 @@ router.get("/user/:userId", authenticate, requireSelfOrAdmin("userId"), async (r
 });
 
 /* ══════════════════════════════════════════════════════════
-   POST /api/payments — create payment
+   POST /api/payments — attach details to an order's payment
    Body: { orderId, paymentMethod, paymentDetails? }
-   Simulated gateway: COD → Pending, others → Success.
+   Attaches details to the order's existing payment, or records a Pending
+   payment for a legacy order that has none. It never changes an existing
+   payment's status or amount, and never touches order.paymentStatus.
 ══════════════════════════════════════════════════════════ */
+const DETAIL_TEXT_FIELDS = ["upiId", "bankName", "walletName"];
+const DETAIL_MAX_LEN     = 100;
+
+function validDetails(d) {
+  if (d === undefined) return true;
+  if (!d || typeof d !== "object" || Array.isArray(d)) return false;
+  if (!DETAIL_TEXT_FIELDS.every((f) => d[f] === undefined || (typeof d[f] === "string" && d[f].length <= DETAIL_MAX_LEN))) return false;
+  return d.cardLast4 === undefined || (typeof d.cardLast4 === "string" && /^\d{4}$/.test(d.cardLast4));
+}
+
 router.post("/", authenticate, async (req, res) => {
   try {
     const { orderId, paymentMethod, paymentDetails } = req.body;
     if (!orderId || !paymentMethod) {
       return res.status(400).json({ success: false, message: "orderId and paymentMethod are required" });
     }
-
     if (!isObjectId(orderId)) return res.status(404).json({ success: false, message: "Order not found" });
+    if (!PAYMENT_METHODS.includes(paymentMethod)) {
+      return res.status(400).json({ success: false, message: `paymentMethod must be one of: ${PAYMENT_METHODS.join(", ")}` });
+    }
 
     const order = await Order.findById(orderId);
     if (!order || !canAccess(req.user, order.user)) {
       return res.status(404).json({ success: false, message: "Order not found" });
     }
+    if (paymentMethod !== order.paymentMethod) {
+      return res.status(400).json({ success: false, message: "Payment method does not match the order" });
+    }
+    if (order.status === "Cancelled") {
+      return res.status(409).json({ success: false, message: "Order is cancelled" });
+    }
+    if (!validDetails(paymentDetails)) {
+      return res.status(400).json({ success: false, message: "Invalid paymentDetails" });
+    }
+
+    const existing = await Payment.findOne({ order: order._id }).sort({ createdAt: -1 });
+    if (existing?.status === "Failed") {
+      return res.status(409).json({ success: false, message: "Payment for this order has failed; contact support" });
+    }
+    if (existing) {
+      /* Fill only details that are still empty */
+      for (const f of [...DETAIL_TEXT_FIELDS, "cardLast4"]) {
+        if (paymentDetails?.[f] && !existing.paymentDetails?.[f]) existing.set(`paymentDetails.${f}`, paymentDetails[f]);
+      }
+      await existing.save();
+      return res.json({ success: true, message: "Payment already recorded", data: existing });
+    }
 
     const transactionId = "TXN" + Date.now() + Math.floor(Math.random() * 1000);
-    let status = "Success";
-    if (paymentMethod === "COD") status = "Pending";
 
     const payment = await Payment.create({
       user:           order.user,
-      order:          orderId,
+      order:          order._id,
       paymentMethod,
       amount:         order.totalPrice,
-      status,
+      status:         "Pending", /* only an admin's verify step marks a payment Success */
       transactionId,
       paymentDetails: {
         upiId:      paymentDetails?.upiId      || null,
@@ -73,11 +109,8 @@ router.post("/", authenticate, async (req, res) => {
         walletName: paymentDetails?.walletName || null,
       },
       billingAddress: order.shippingAddress,
-      paidAt:         status === "Success" ? new Date() : null,
+      paidAt:         null,
     });
-
-    order.paymentStatus = status;
-    await order.save();
 
     res.status(201).json({ success: true, message: "Payment created", data: payment });
   } catch (err) {
