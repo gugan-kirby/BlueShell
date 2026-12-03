@@ -10,7 +10,7 @@
    Set PRODUCTION_API_BASE when the API is hosted separately
    (e.g. the Cloudflare-hosted frontend), like "https://api.example.com/api".
 --------------------------------------------------------- */
-const PRODUCTION_API_BASE = "";
+const PRODUCTION_API_BASE = location.hostname.endsWith("onrender.com") ? "" : "https://blueshell.onrender.com/api";
 const IS_LOCALHOST        = ["localhost", "127.0.0.1"].includes(location.hostname);
 const API_BASE  = IS_LOCALHOST ? "http://localhost:5000/api"
                 : PRODUCTION_API_BASE || `${location.origin}/api`;   // same origin when Express serves the frontend (Render)
