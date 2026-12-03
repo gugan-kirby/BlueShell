@@ -27,6 +27,10 @@ Set in `backend/.env` (never commit it). See `backend/.env.example`.
 | `TRUST_PROXY` | Number of reverse-proxy hops to trust for client IPs. `0` when not behind a proxy. Must match your hosting setup, since rate limiting keys on the client IP. |
 | `ADMIN_EMAIL` | Email of the admin account created by `npm run seed`. |
 | `ADMIN_PASSWORD` | Password of that admin account. Use a strong, unique value. |
+| `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` | Razorpay API keys (`rzp_test_…` or `rzp_live_…`). Set both or neither; when empty, only Cash on Delivery is offered. |
+| `RAZORPAY_WEBHOOK_SECRET` | Secret you set on the Razorpay webhook. Webhooks are rejected while it is empty. |
+
+Payments flow, webhooks and test-mode setup: [docs/payments.md](docs/payments.md).
 
 ## Test
 

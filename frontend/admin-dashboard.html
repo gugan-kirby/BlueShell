@@ -513,7 +513,7 @@ async function loadOrders() {
       <td class="px-4 py-3"><p class="font-medium">${esc(o.user?.name || "Unknown")}</p><p class="text-xs text-stone-500">${esc(o.user?.email || "")}</p></td>
       <td class="px-4 py-3 text-stone-600">${o.orderItems.length} item(s)</td>
       <td class="whitespace-nowrap px-4 py-3 font-semibold">${formatINR(o.totalPrice)}</td>
-      <td class="px-4 py-3"><p class="mb-1 text-xs">${esc(o.paymentMethod)}</p>${statusBadge(o.paymentStatus)}</td>
+      <td class="px-4 py-3"><p class="mb-1 text-xs">${esc(o.paymentMethod)}</p>${statusBadge(o.paymentStatus)}${o.razorpayPaymentId ? `<p class="mt-1 font-mono text-[11px] text-stone-500">${esc(o.razorpayPaymentId)}</p>` : ""}</td>
       <td class="px-4 py-3">
         <label class="sr-only" for="os-${esc(o._id)}">Order status</label>
         <select id="os-${esc(o._id)}" data-order-status="${esc(o._id)}" class="input h-9 w-auto py-0 text-xs font-medium">
@@ -752,7 +752,7 @@ async function loadPayments() {
   const PAY_STATUSES = ["Pending", "Processing", "Success", "Failed", "Refunded"];
   tbody.innerHTML = res.length ? res.map((p) => `
     <tr class="border-t border-stone-200 hover:bg-stone-50">
-      <td class="px-4 py-3"><p class="font-mono text-xs font-semibold">${esc(p.transactionId || "—")}</p><p class="text-[11px] text-stone-500">${esc(p.paymentMethod)}</p></td>
+      <td class="px-4 py-3"><p class="font-mono text-xs font-semibold">${esc(p.transactionId || "—")}</p><p class="text-[11px] text-stone-500">${esc(p.provider === "razorpay" ? "Online" + (p.method ? " · " + p.method : "") : p.paymentMethod)}</p>${p.razorpayPaymentId ? `<p class="font-mono text-[11px] text-stone-500">${esc(p.razorpayPaymentId)}</p>` : ""}</td>
       <td class="px-4 py-3"><p class="text-xs font-medium">${esc(p.user?.name || "Unknown")}</p><p class="text-[11px] text-stone-500">${esc(p.user?.email || "")}</p></td>
       <td class="px-4 py-3 text-stone-600 text-xs">${esc(p.currency)} #${String(p.order?._id || "").slice(-6).toUpperCase()}</td>
       <td class="px-4 py-3 font-bold whitespace-nowrap">${formatINR(p.amount)}</td>
@@ -760,12 +760,12 @@ async function loadPayments() {
       <td class="px-4 py-3">
         <label class="sr-only" for="ps-${esc(p._id)}">Payment status</label>
         <select id="ps-${esc(p._id)}" data-payment-status="${esc(p._id)}" class="input h-9 w-auto py-0 text-xs font-medium">
-          ${PAY_STATUSES.map((s) => `<option ${s === p.status ? "selected" : ""}>${s}</option>`).join("")}
+          ${PAY_STATUSES.filter((s) => p.provider !== "razorpay" || s === p.status || s === "Failed" || s === "Refunded").map((s) => `<option ${s === p.status ? "selected" : ""}>${s}</option>`).join("")}
         </select>
       </td>
       <td class="px-4 py-3">
         <div class="flex justify-end gap-1">
-          ${p.status !== "Success" && p.status !== "Refunded" ? `<button data-verify-payment="${esc(p._id)}" class="btn btn-secondary btn-sm text-xs">Verify</button>` : ""}
+          ${p.provider !== "razorpay" && p.status !== "Success" && p.status !== "Refunded" ? `<button data-verify-payment="${esc(p._id)}" class="btn btn-secondary btn-sm text-xs">Verify</button>` : ""}
         </div>
       </td>
     </tr>`).join("")
@@ -941,13 +941,21 @@ document.body.addEventListener("change", async (e) => {
   const os = e.target.closest("[data-order-status]");
   if (os) {
     const r = await apiFetch(`/orders/${os.dataset.orderStatus}/status`, { method: "PATCH", body: JSON.stringify({ status: os.value }) });
-    if (r) { toast("Order status updated"); loadOrders(); } else toast(apiErrorMessage("Update failed"), "error");
+    if (r) { toast("Order status updated"); loadOrders(); }
+    else {
+      toast(apiErrorMessage("Update failed"), "error");
+      loadOrders(); /* re-render so the select shows the real status again */
+    }
     return;
   }
   const ps = e.target.closest("[data-payment-status]");
   if (ps) {
     const r = await apiFetch(`/payments/${ps.dataset.paymentStatus}/status`, { method: "PATCH", body: JSON.stringify({ status: ps.value }) });
-    if (r) { toast("Payment status updated"); loadPayments(); } else toast(apiErrorMessage("Update failed"), "error");
+    if (r) { toast("Payment status updated"); loadPayments(); }
+    else {
+      toast(apiErrorMessage("Update failed"), "error");
+      loadPayments();
+    }
   }
 });
 

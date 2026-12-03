@@ -4,6 +4,7 @@ const Order                             = require("../models/Order");
 const { adminOnly, authenticate }       = require("../middleware/auth");
 const { canAccess, requireSelfOrAdmin } = require("../middleware/owner");
 const { isObjectId }                    = require("../utils/ids");
+const { sendError }                     = require("../utils/http");
 
 const router = express.Router();
 
@@ -20,7 +21,7 @@ router.get("/all", ...adminOnly, async (req, res) => {
       .sort({ createdAt: -1 });
     res.json({ success: true, message: "Payments loaded", data: payments });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    sendError(res, err);
   }
 });
 
@@ -34,7 +35,7 @@ router.get("/user/:userId", authenticate, requireSelfOrAdmin("userId"), async (r
       .sort({ createdAt: -1 });
     res.json({ success: true, message: "User payments loaded", data: payments });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    sendError(res, err);
   }
 });
 
@@ -64,6 +65,9 @@ router.post("/", authenticate, async (req, res) => {
     if (!isObjectId(orderId)) return res.status(404).json({ success: false, message: "Order not found" });
     if (!PAYMENT_METHODS.includes(paymentMethod)) {
       return res.status(400).json({ success: false, message: `paymentMethod must be one of: ${PAYMENT_METHODS.join(", ")}` });
+    }
+    if (paymentMethod === "Online") {
+      return res.status(400).json({ success: false, message: "Online payments are confirmed by Razorpay" });
     }
 
     const order = await Order.findById(orderId);
@@ -114,7 +118,7 @@ router.post("/", authenticate, async (req, res) => {
 
     res.status(201).json({ success: true, message: "Payment created", data: payment });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    sendError(res, err);
   }
 });
 
@@ -125,6 +129,10 @@ router.patch("/:id/verify", ...adminOnly, async (req, res) => {
   try {
     const payment = await Payment.findById(req.params.id);
     if (!payment) return res.status(404).json({ success: false, message: "Payment not found" });
+    /* Only Razorpay can confirm a Razorpay payment */
+    if (payment.provider === "razorpay") {
+      return res.status(409).json({ success: false, message: "Razorpay payments are confirmed by Razorpay, not manually" });
+    }
 
     if (payment.status === "Refunded") {
       return res.status(400).json({ success: false, message: "Cannot verify a refunded payment" });
@@ -139,7 +147,7 @@ router.patch("/:id/verify", ...adminOnly, async (req, res) => {
 
     res.json({ success: true, message: "Payment verified successfully", data: payment });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    sendError(res, err);
   }
 });
 
@@ -157,7 +165,7 @@ router.get("/:id", authenticate, async (req, res) => {
     }
     res.json({ success: true, message: "Payment loaded", data: payment });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    sendError(res, err);
   }
 });
 
@@ -174,20 +182,27 @@ const updateStatus = async (req, res) => {
     }
     const payment = await Payment.findById(req.params.id);
     if (!payment) return res.status(404).json({ success: false, message: "Payment not found" });
+    /* Razorpay payments: an admin may record Failed or Refunded (no gateway call), never Success/Pending/Processing */
+    if (payment.provider === "razorpay" && ["Success", "Pending", "Processing"].includes(status)) {
+      return res.status(409).json({ success: false, message: "Razorpay payments are confirmed by Razorpay, not manually" });
+    }
 
     payment.status = status;
     payment.paidAt = status === "Success" ? new Date() : null;
     await payment.save();
 
-    /* Keep the linked order's paymentStatus in sync */
+    /* Keep the linked order's paymentStatus in sync. Only Refunded may override a paid (Success) order:
+       marking a payment Failed must never un-pay an order that a Razorpay payment settled. */
     const orderMap = { Success: "Success", Failed: "Failed", Refunded: "Refunded" };
     if (orderMap[status]) {
-      await Order.findByIdAndUpdate(payment.order, { paymentStatus: orderMap[status] });
+      const filter = { _id: payment.order };
+      if (status !== "Refunded") filter.paymentStatus = { $ne: "Success" };
+      await Order.updateOne(filter, { $set: { paymentStatus: orderMap[status] } });
     }
 
     res.json({ success: true, message: `Payment marked as ${status}`, data: payment });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    sendError(res, err);
   }
 };
 router.put("/:id/status", ...adminOnly, updateStatus);
