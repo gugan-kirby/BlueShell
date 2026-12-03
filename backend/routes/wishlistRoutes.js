@@ -11,12 +11,16 @@ const fromParam = ownerFrom((req) => req.params.userId);
 const fromBody  = ownerFrom((req) => req.body?.userId);
 const fromQuery = ownerFrom((req) => req.query.userId || req.body?.userId);
 
+/* Only Active products are shown; populate drops the rest, and nulls are filtered defensively */
+const ACTIVE = { status: "Active" };
+const live   = (products) => products.filter(Boolean);
+
 /* ══════════════════════════════════════════════════════════
    GET /api/wishlist — all wishlists (admin dashboard)
 ══════════════════════════════════════════════════════════ */
 router.get("/all", ...adminOnly, async (req, res) => {
   try {
-    const wishlists = await Wishlist.find().populate("products", "name image price category");
+    const wishlists = await Wishlist.find().populate({ path: "products", match: ACTIVE, select: "name image price category" });
     res.json({ success: true, message: "All wishlists", data: wishlists });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
@@ -29,11 +33,11 @@ router.get("/all", ...adminOnly, async (req, res) => {
 ══════════════════════════════════════════════════════════ */
 router.get("/", optionalAuth, fromQuery, async (req, res) => {
   try {
-    const wl = await Wishlist.findOne({ user: req.ownerId }).populate("products");
+    const wl = await Wishlist.findOne({ user: req.ownerId }).populate({ path: "products", match: ACTIVE });
     res.json({
       success: true,
       message: "Wishlist loaded",
-      data: wl ? wl.products : [],
+      data: wl ? live(wl.products) : [],
     });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
@@ -50,7 +54,7 @@ router.post("/", optionalAuth, fromBody, async (req, res) => {
       return res.status(400).json({ success: false, message: "Invalid productId" });
     }
     const product = await Product.findById(productId);
-    if (!product) return res.status(404).json({ success: false, message: "Product not found" });
+    if (!product || product.status !== "Active") return res.status(404).json({ success: false, message: "Product not found" });
 
     let wl = await Wishlist.findOne({ user: req.ownerId });
     if (!wl) wl = new Wishlist({ user: req.ownerId, products: [] });
@@ -60,8 +64,8 @@ router.post("/", optionalAuth, fromBody, async (req, res) => {
       await wl.save();
     }
 
-    await wl.populate("products");
-    res.status(201).json({ success: true, message: "Added to wishlist", data: wl.products });
+    await wl.populate({ path: "products", match: ACTIVE });
+    res.status(201).json({ success: true, message: "Added to wishlist", data: live(wl.products) });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }
@@ -78,16 +82,16 @@ const updateWishlist = async (req, res) => {
       return res.status(400).json({ success: false, message: "productIds must be an array of product ids" });
     }
     const ids = [...new Set(productIds)];
-    const existing = (await Product.find({ _id: { $in: ids } }).select("_id")).map((p) => p._id);
+    const existing = (await Product.find({ _id: { $in: ids }, status: "Active" }).select("_id")).map((p) => p._id);
 
     let wl = await Wishlist.findOne({ user: req.ownerId });
     if (!wl) wl = new Wishlist({ user: req.ownerId, products: [] });
 
     wl.products = existing;
     await wl.save();
-    await wl.populate("products");
+    await wl.populate({ path: "products", match: ACTIVE });
 
-    res.json({ success: true, message: "Wishlist updated", data: wl.products });
+    res.json({ success: true, message: "Wishlist updated", data: live(wl.products) });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }
@@ -114,19 +118,19 @@ router.post("/toggle", optionalAuth, fromBody, async (req, res) => {
       wl.products.splice(idx, 1);
       added = false;
     } else {
-      if (!(await Product.exists({ _id: productId }))) {
+      if (!(await Product.exists({ _id: productId, status: "Active" }))) {
         return res.status(404).json({ success: false, message: "Product not found" });
       }
       wl.products.push(productId);
       added = true;
     }
     await wl.save();
-    await wl.populate("products");
+    await wl.populate({ path: "products", match: ACTIVE });
 
     res.json({
       success: true,
       message: added ? "Added to wishlist" : "Removed from wishlist",
-      data: wl.products,
+      data: live(wl.products),
       added,
     });
   } catch (err) {
@@ -156,8 +160,8 @@ router.delete("/:productId", optionalAuth, fromQuery, async (req, res) => {
     if (wl) {
       wl.products = wl.products.filter((id) => id.toString() !== req.params.productId);
       await wl.save();
-      await wl.populate("products");
-      items = wl.products;
+      await wl.populate({ path: "products", match: ACTIVE });
+      items = live(wl.products);
     }
 
     res.json({ success: true, message: "Removed from wishlist", data: items });

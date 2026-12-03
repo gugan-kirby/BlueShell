@@ -21,18 +21,22 @@ function parseQty(value) {
   return NaN;
 }
 
-/* Shared totals helper */
+/* A line is buyable only while its product exists and is Active, matching what checkout will accept */
+const isBuyable = (item) => item.product?.status === "Active";
+
+/* Shared totals helper: lists and totals only what checkout would actually buy */
 function computeTotals(cart) {
-  const subtotal = cart.items.reduce((s, i) => s + i.price * i.quantity, 0);
+  const items    = cart.items.filter(isBuyable);
+  const subtotal = items.reduce((s, i) => s + i.price * i.quantity, 0);
   const discountAmount = discountFor(cart.coupon, subtotal);
   const total = Math.max(0, subtotal - discountAmount);
   return {
-    items:          cart.items,
+    items,
     coupon:         cart.coupon,
     subtotal:       Math.round(subtotal),
     discountAmount,
     total:          Math.round(total),
-    itemCount:      cart.items.reduce((s, i) => s + i.quantity, 0),
+    itemCount:      items.reduce((s, i) => s + i.quantity, 0),
   };
 }
 
@@ -41,7 +45,7 @@ function computeTotals(cart) {
 ══════════════════════════════════════════════════════════ */
 router.get("/", ...adminOnly, async (req, res) => {
   try {
-    const carts = await Cart.find().populate("items.product", "name image price stock category");
+    const carts = await Cart.find().populate("items.product", "name image price stock category status");
     res.json({ success: true, message: "All carts", data: carts });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
@@ -53,7 +57,7 @@ router.get("/", ...adminOnly, async (req, res) => {
 ══════════════════════════════════════════════════════════ */
 router.get("/:userId", optionalAuth, fromParam, async (req, res) => {
   try {
-    let cart = await Cart.findOne({ user: req.ownerId }).populate("items.product", "name image price stock category");
+    let cart = await Cart.findOne({ user: req.ownerId }).populate("items.product", "name image price stock category status");
     if (!cart) {
       return res.json({
         success: true,
@@ -81,7 +85,7 @@ router.post("/", optionalAuth, fromBody, async (req, res) => {
       return res.status(400).json({ success: false, message: "Quantity must be a whole number between 1 and 99" });
     }
     const product = await Product.findById(productId);
-    if (!product) return res.status(404).json({ success: false, message: "Product not found" });
+    if (!product || product.status !== "Active") return res.status(404).json({ success: false, message: "Product not found" });
 
     let cart = await Cart.findOne({ user: req.ownerId });
     if (!cart) cart = new Cart({ user: req.ownerId, items: [] });
@@ -97,7 +101,7 @@ router.post("/", optionalAuth, fromBody, async (req, res) => {
     }
     await cart.save();
 
-    cart = await Cart.findOne({ user: req.ownerId }).populate("items.product", "name image price stock category");
+    cart = await Cart.findOne({ user: req.ownerId }).populate("items.product", "name image price stock category status");
     res.status(201).json({ success: true, message: "Item added to cart", data: computeTotals(cart) });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
@@ -120,6 +124,11 @@ const updateCartItem = async (req, res) => {
     const idx = cart.items.findIndex((i) => i.product.toString() === req.params.productId);
     if (idx === -1) return res.status(404).json({ success: false, message: "Item not in cart" });
 
+    /* Removing is always allowed; raising a quantity needs a live product */
+    if (qty > 0 && !(await Product.exists({ _id: req.params.productId, status: "Active" }))) {
+      return res.status(404).json({ success: false, message: "Product not found" });
+    }
+
     if (qty === 0) {
       cart.items.splice(idx, 1);
     } else {
@@ -127,7 +136,7 @@ const updateCartItem = async (req, res) => {
     }
     await cart.save();
 
-    const fresh = await Cart.findOne({ user: req.ownerId }).populate("items.product", "name image price stock category");
+    const fresh = await Cart.findOne({ user: req.ownerId }).populate("items.product", "name image price stock category status");
     res.json({ success: true, message: "Cart updated", data: fresh ? computeTotals(fresh) : computeTotals(cart) });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
@@ -163,7 +172,7 @@ router.delete("/:userId/items/:productId", optionalAuth, fromParam, async (req, 
     cart.items = cart.items.filter((i) => i.product.toString() !== req.params.productId);
     await cart.save();
 
-    const fresh = await Cart.findOne({ user: req.ownerId }).populate("items.product", "name image price stock category");
+    const fresh = await Cart.findOne({ user: req.ownerId }).populate("items.product", "name image price stock category status");
     res.json({ success: true, message: "Item removed from cart", data: fresh ? computeTotals(fresh) : computeTotals(cart) });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
@@ -178,17 +187,17 @@ router.post("/coupon", optionalAuth, fromBody, async (req, res) => {
     const { code } = req.body;
     if (!isValidCoupon(code)) return res.status(400).json({ success: false, message: "Invalid coupon code" });
 
-    const cart = await Cart.findOne({ user: req.ownerId });
+    const cart = await Cart.findOne({ user: req.ownerId }).populate("items.product", "name image price stock category status");
     if (!cart) return res.status(404).json({ success: false, message: "Cart not found" });
 
-    const subtotal = cart.items.reduce((s, i) => s + i.price * i.quantity, 0);
     cart.coupon = normalizeCoupon(code);
     await cart.save();
 
+    /* Same buyable-only totals as GET /:userId */
     res.json({
       success: true,
       message: "Coupon applied",
-      data: { coupon: cart.coupon, discountAmount: discountFor(cart.coupon, subtotal) },
+      data: { coupon: cart.coupon, discountAmount: computeTotals(cart).discountAmount },
     });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
@@ -206,7 +215,7 @@ router.delete("/:productId", optionalAuth, fromQuery, async (req, res) => {
     cart.items = cart.items.filter((i) => i.product.toString() !== req.params.productId);
     await cart.save();
 
-    const fresh = await Cart.findOne({ user: req.ownerId }).populate("items.product", "name image price stock category");
+    const fresh = await Cart.findOne({ user: req.ownerId }).populate("items.product", "name image price stock category status");
     res.json({ success: true, message: "Item removed from cart", data: fresh ? computeTotals(fresh) : computeTotals(cart) });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });

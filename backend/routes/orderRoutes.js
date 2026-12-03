@@ -96,8 +96,9 @@ router.post("/", authenticate, async (req, res) => {
     let restorable = snapshot; /* narrowed to still-existing products once the cart is populated */
     try {
       await cart.populate("items.product");
-      if (cart.items.some((item) => !item.product)) {
-        const live = new Set(cart.items.filter((i) => i.product).map((i) => String(i.product._id)));
+      const available = (item) => item.product && item.product.status === "Active";
+      if (!cart.items.every(available)) {
+        const live = new Set(cart.items.filter(available).map((i) => String(i.product._id)));
         restorable = { ...snapshot, items: snapshot.items.filter((i) => live.has(String(i.product))) };
         await restoreCart(restorable);
         return res.status(400).json({ success: false, message: "Some items in your cart are no longer available" });

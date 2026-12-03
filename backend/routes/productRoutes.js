@@ -27,6 +27,9 @@ router.get("/", optionalAuth, async (req, res) => {
     if ((status !== undefined && typeof status !== "string") || (search !== undefined && typeof search !== "string")) {
       return res.status(400).json({ success: false, message: "status and search must be strings" });
     }
+    if ((category !== undefined && typeof category !== "string") || (brand !== undefined && typeof brand !== "string")) {
+      return res.status(400).json({ success: false, message: "category and brand must be strings" });
+    }
     const page  = toInt(req.query.page, 1, 1, Number.MAX_SAFE_INTEGER);
     const limit = toInt(req.query.limit, 12, 1, MAX_LIMIT);
 
@@ -52,7 +55,7 @@ router.get("/", optionalAuth, async (req, res) => {
       "newest":     { createdAt: -1 },
       "featured":   {},
     };
-    const sortOption = sortMap[sort] || {};
+    const sortOption = Object.hasOwn(sortMap, sort) ? sortMap[sort] : {};
 
     const skip  = (page - 1) * limit;
     const total = await Product.countDocuments(filter);
