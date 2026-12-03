@@ -227,8 +227,19 @@ function validateCheckout() {
   if (emailEl?.value && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailEl.value)) {
     emailEl.classList.add("border-red-400"); valid = false;
   }
-  if (!valid) toast("Please fill in all required fields.", "error");
-  return valid;
+  if (!valid) { toast("Please fill in all required fields.", "error"); return false; }
+
+  /* Mirrors the server's checkout rules (country is client-only: it is never sent to the server) */
+  const bad = (id, message) => {
+    document.getElementById("ck-" + id)?.classList.add("border-red-400");
+    toast(message, "error");
+    return false;
+  };
+  const tooLong = ["fullname", "address", "city", "state", "country"].find((f) => (document.getElementById("ck-" + f)?.value.trim().length || 0) > 200);
+  if (tooLong) return bad(tooLong, "Address fields must be at most 200 characters");
+  if (!/^\d{6}$/.test(document.getElementById("ck-pincode")?.value.trim() ?? "")) return bad("pincode", "Pincode must be 6 digits");
+  if (!/^[0-9+\-\s]{7,15}$/.test(document.getElementById("ck-phone")?.value.trim() ?? "")) return bad("phone", "Please enter a valid phone number");
+  return true;
 }
 
 function selectPaymentMethod(method) {
@@ -276,9 +287,6 @@ function validatePaymentMethod() {
   if (selectedPaymentMethod === "netbanking" && !document.querySelector("[data-bank-option].border-blue-600")) {
     toast("Please select a bank.", "error"); return false;
   }
-  if (selectedPaymentMethod === "wallet" && !document.querySelector("[data-wallet-option].border-blue-600")) {
-    toast("Please select a wallet.", "error"); return false;
-  }
   return true;
 }
 
@@ -288,18 +296,18 @@ async function processPayment() {
   const modal = document.getElementById("processing-modal");
   if (modal) modal.classList.remove("hidden");
 
-  const paymentMethodMap = { cod: "COD", upi: "UPI", card: "Card", netbanking: "NetBanking", wallet: "Wallet" };
+  const paymentMethodMap = { cod: "COD", upi: "UPI", card: "Card", netbanking: "NetBanking" };
   const apiPaymentMethod = paymentMethodMap[selectedPaymentMethod] || selectedPaymentMethod;
 
   if (isLoggedIn()) {
     try {
       const shippingAddress = {
-        name:    document.getElementById("ck-fullname")?.value,
-        phone:   document.getElementById("ck-phone")?.value,
-        street:  document.getElementById("ck-address")?.value,
-        city:    document.getElementById("ck-city")?.value,
-        state:   document.getElementById("ck-state")?.value,
-        pincode: document.getElementById("ck-pincode")?.value,
+        name:    document.getElementById("ck-fullname")?.value.trim(),
+        phone:   document.getElementById("ck-phone")?.value.trim(),
+        street:  document.getElementById("ck-address")?.value.trim(),
+        city:    document.getElementById("ck-city")?.value.trim(),
+        state:   document.getElementById("ck-state")?.value.trim(),
+        pincode: document.getElementById("ck-pincode")?.value.trim(),
       };
 
       console.log("[Payment] Creating order...", { shippingAddress, paymentMethod: apiPaymentMethod });
@@ -318,7 +326,6 @@ async function processPayment() {
       if (selectedPaymentMethod === "upi") paymentDetails.upiId = document.getElementById("upi-id")?.value;
       if (selectedPaymentMethod === "card") paymentDetails.cardLast4 = (document.getElementById("card-number")?.value || "").replace(/\s/g, "").slice(-4);
       if (selectedPaymentMethod === "netbanking") paymentDetails.bankName = document.querySelector("[data-bank-option].border-blue-600")?.textContent;
-      if (selectedPaymentMethod === "wallet") paymentDetails.walletName = document.querySelector("[data-wallet-option].border-blue-600")?.textContent;
 
       console.log("[Payment] Saving payment...", { orderId: orderResult._id, method: apiPaymentMethod, details: paymentDetails });
       const paymentResult = await apiCreatePayment(orderResult._id, apiPaymentMethod, paymentDetails);
@@ -692,13 +699,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (bankOpt) {
       document.querySelectorAll("[data-bank-option]").forEach((b) => b.classList.remove("border-blue-600", "bg-blue-50"));
       bankOpt.classList.add("border-blue-600", "bg-blue-50"); return;
-    }
-
-    // wallet option
-    const walletOpt = e.target.closest("[data-wallet-option]");
-    if (walletOpt) {
-      document.querySelectorAll("[data-wallet-option]").forEach((b) => b.classList.remove("border-blue-600", "bg-blue-50"));
-      walletOpt.classList.add("border-blue-600", "bg-blue-50"); return;
     }
 
     // verify UPI

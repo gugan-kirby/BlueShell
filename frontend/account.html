@@ -325,9 +325,9 @@
             <section class="bg-white border border-slate-200 rounded-2xl p-6">
               <h2 class="font-display font-bold text-lg text-slate-900 mb-4">Customer Information</h2>
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <input id="ck-fullname" placeholder="Full Name"  class="px-3 py-2.5 rounded-lg border border-slate-200 text-sm focus:outline-none focus:border-brand-400"/>
+                <input id="ck-fullname" maxlength="200" placeholder="Full Name"  class="px-3 py-2.5 rounded-lg border border-slate-200 text-sm focus:outline-none focus:border-brand-400"/>
                 <input id="ck-email"    type="email" placeholder="Email" class="px-3 py-2.5 rounded-lg border border-slate-200 text-sm focus:outline-none focus:border-brand-400"/>
-                <input id="ck-phone"    placeholder="Phone"       class="px-3 py-2.5 rounded-lg border border-slate-200 text-sm focus:outline-none focus:border-brand-400 sm:col-span-2"/>
+                <input id="ck-phone"    type="tel" inputmode="tel" maxlength="15" pattern="[0-9+\-\s]{7,15}" placeholder="Phone"       class="px-3 py-2.5 rounded-lg border border-slate-200 text-sm focus:outline-none focus:border-brand-400 sm:col-span-2"/>
               </div>
             </section>
 
@@ -335,11 +335,11 @@
             <section class="bg-white border border-slate-200 rounded-2xl p-6">
               <h2 class="font-display font-bold text-lg text-slate-900 mb-4">Shipping Address</h2>
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <input id="ck-address" placeholder="Address"  class="px-3 py-2.5 rounded-lg border border-slate-200 text-sm focus:outline-none focus:border-brand-400 sm:col-span-2"/>
-                <input id="ck-city"    placeholder="City"     class="px-3 py-2.5 rounded-lg border border-slate-200 text-sm focus:outline-none focus:border-brand-400"/>
-                <input id="ck-state"   placeholder="State"    class="px-3 py-2.5 rounded-lg border border-slate-200 text-sm focus:outline-none focus:border-brand-400"/>
+                <input id="ck-address" maxlength="200" placeholder="Address"  class="px-3 py-2.5 rounded-lg border border-slate-200 text-sm focus:outline-none focus:border-brand-400 sm:col-span-2"/>
+                <input id="ck-city"    maxlength="200" placeholder="City"     class="px-3 py-2.5 rounded-lg border border-slate-200 text-sm focus:outline-none focus:border-brand-400"/>
+                <input id="ck-state"   maxlength="200" placeholder="State"    class="px-3 py-2.5 rounded-lg border border-slate-200 text-sm focus:outline-none focus:border-brand-400"/>
                 <input id="ck-country" placeholder="Country" value="India" class="px-3 py-2.5 rounded-lg border border-slate-200 text-sm focus:outline-none focus:border-brand-400"/>
-                <input id="ck-pincode" placeholder="Pincode"  class="px-3 py-2.5 rounded-lg border border-slate-200 text-sm focus:outline-none focus:border-brand-400"/>
+                <input id="ck-pincode" inputmode="numeric" maxlength="6" pattern="\d{6}" placeholder="Pincode"  class="px-3 py-2.5 rounded-lg border border-slate-200 text-sm focus:outline-none focus:border-brand-400"/>
               </div>
             </section>
 
@@ -366,7 +366,6 @@
                 <button type="button" data-payment-option="upi"        class="relative border border-slate-200 rounded-xl px-4 py-4 flex flex-col items-center gap-2 transition"><span class="payment-check opacity-0 absolute top-2 right-2 text-brand-600 text-xs">✓</span><span class="text-xl">📱</span><span class="text-xs font-semibold text-slate-700">UPI</span></button>
                 <button type="button" data-payment-option="card"       class="relative border border-slate-200 rounded-xl px-4 py-4 flex flex-col items-center gap-2 transition"><span class="payment-check opacity-0 absolute top-2 right-2 text-brand-600 text-xs">✓</span><span class="text-xl">💳</span><span class="text-xs font-semibold text-slate-700">Card</span></button>
                 <button type="button" data-payment-option="netbanking" class="relative border border-slate-200 rounded-xl px-4 py-4 flex flex-col items-center gap-2 transition"><span class="payment-check opacity-0 absolute top-2 right-2 text-brand-600 text-xs">✓</span><span class="text-xl">🏦</span><span class="text-xs font-semibold text-slate-700">Net Banking</span></button>
-                <button type="button" data-payment-option="wallet"     class="relative border border-slate-200 rounded-xl px-4 py-4 flex flex-col items-center gap-2 transition"><span class="payment-check opacity-0 absolute top-2 right-2 text-brand-600 text-xs">✓</span><span class="text-xl">👛</span><span class="text-xs font-semibold text-slate-700">Wallets</span></button>
                 <button type="button" data-payment-option="cod"        class="relative border border-slate-200 rounded-xl px-4 py-4 flex flex-col items-center gap-2 transition"><span class="payment-check opacity-0 absolute top-2 right-2 text-brand-600 text-xs">✓</span><span class="text-xl">💵</span><span class="text-xs font-semibold text-slate-700">Cash on Delivery</span></button>
               </div>
               <!-- UPI panel -->
@@ -402,14 +401,6 @@
                   <button type="button" data-bank-option class="border border-slate-200 rounded-lg px-3 py-3 text-sm font-medium text-slate-700 hover:border-brand-400">ICICI Bank</button>
                   <button type="button" data-bank-option class="border border-slate-200 rounded-lg px-3 py-3 text-sm font-medium text-slate-700 hover:border-brand-400">Axis Bank</button>
                   <button type="button" data-bank-option class="border border-slate-200 rounded-lg px-3 py-3 text-sm font-medium text-slate-700 hover:border-brand-400">Other Banks</button>
-                </div>
-              </div>
-              <!-- Wallet panel -->
-              <div data-payment-panel="wallet" class="hidden">
-                <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                  <button type="button" data-wallet-option class="border border-slate-200 rounded-lg px-3 py-3 text-sm font-medium text-slate-700 hover:border-brand-400">Paytm</button>
-                  <button type="button" data-wallet-option class="border border-slate-200 rounded-lg px-3 py-3 text-sm font-medium text-slate-700 hover:border-brand-400">Amazon Pay</button>
-                  <button type="button" data-wallet-option class="border border-slate-200 rounded-lg px-3 py-3 text-sm font-medium text-slate-700 hover:border-brand-400">Other Wallet</button>
                 </div>
               </div>
               <!-- COD panel -->
