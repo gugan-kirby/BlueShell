@@ -177,6 +177,25 @@ function orderStatusLabel(status) {
   return t.charAt(0).toUpperCase() + t.slice(1).toLowerCase();
 }
 
+/* Unpaid online order whose payment is still expected */
+function isAwaitingPayment(o) {
+  return o.paymentMethod === "Online" && o.paymentStatus === "Pending" && o.orderStatus !== "CANCELLED";
+}
+function paymentWindowMinutes(o) {
+  const t = Date.parse(o.paymentExpiresAt);
+  return Number.isFinite(t) ? Math.ceil((t - Date.now()) / 60000) : 0;
+}
+/* Plain-text payment label shared by the invoice and tracking views */
+function paymentLabel(o) {
+  if (o.paymentMethod === "Online") {
+    if (o.paymentStatus === "Success") return "Paid online";
+    if (o.paymentStatus === "Pending") return "Awaiting payment";
+    return "Payment failed";
+  }
+  if (o.paymentMethod === "COD") return "Cash on Delivery";
+  return String(o.paymentMethod || "");
+}
+
 function renderOrders() {
   const wrap = document.getElementById("orders-list");
   if (!wrap) return;
@@ -193,7 +212,9 @@ function renderOrders() {
           <p class="break-all font-semibold">#${esc(o.orderId)}</p>
         </div>
         <p class="text-sm text-stone-500">${new Date(o.createdAt).toLocaleDateString("en-IN", { day: "2-digit", month: "long", year: "numeric" })}</p>
-        <span class="${orderBadgeClass(o.orderStatus)}">${esc(orderStatusLabel(o.orderStatus))}</span>
+        ${isAwaitingPayment(o)
+          ? `<span class="badge badge-warning">Awaiting payment</span>`
+          : `<span class="${orderBadgeClass(o.orderStatus)}">${esc(orderStatusLabel(o.orderStatus))}</span>`}
         <p class="font-semibold">${formatINR(o.totalAmount)}</p>
       </div>
       <div class="flex flex-wrap gap-2">
@@ -202,6 +223,15 @@ function renderOrders() {
             <span>${esc(p.name)}</span><span class="text-stone-500">Qty ${Number(p.qty)}</span>
           </div>`).join("")}
       </div>
+      ${isAwaitingPayment(o) ? (() => {
+        const mins = paymentWindowMinutes(o);
+        return `<div class="mt-4 flex flex-wrap items-center gap-3">
+          <span class="inline-flex items-center gap-1.5 text-sm text-stone-600">${icon("clock", "w-4 h-4")}${mins > 0 ? `Pay within ${Number(mins)} min` : "Payment window closed"}</span>
+          ${mins > 0 ? `<button type="button" data-pay-now="${esc(o.orderId)}" class="btn btn-primary btn-sm">Pay now</button>` : ""}
+        </div>`;
+      })() : ""}
+      ${o.orderStatus === "CANCELLED" && o.paymentMethod === "Online" && o.paymentStatus === "Failed" ? `
+      <p class="mt-4 text-sm text-stone-500">Payment window expired</p>` : ""}
       ${o.orderStatus === "CONFIRMED" ? `
       <div class="mt-4 flex gap-4">
         <button type="button" data-view-tracking="${esc(o.orderId)}" class="link text-sm">Track order</button>
@@ -289,38 +319,92 @@ function selectPaymentMethod(method) {
   renderCartSummary();
 }
 
-function verifyUPI() {
-  const input = document.getElementById("upi-id");
-  const msg   = document.getElementById("upi-verify-message");
-  const re    = /^[\w.\-]{2,}@[a-zA-Z]{2,}$/;
-  if (re.test(input?.value.trim())) {
-    if (msg) msg.innerHTML = `<span class="inline-flex items-center gap-1.5 text-sm font-medium text-emerald-700">${icon("check-circle", "w-4 h-4")}UPI ID verified</span>`;
-    if (input) input.dataset.verified = "true";
-  } else {
-    if (msg) msg.innerHTML = `<span class="inline-flex items-center gap-1.5 text-sm font-medium text-red-700">${icon("alert-circle", "w-4 h-4")}Invalid UPI ID</span>`;
-    if (input) input.dataset.verified = "false";
-  }
-}
-
 function validatePaymentMethod() {
   if (!selectedPaymentMethod) { toast("Please select a payment method.", "error"); return false; }
-  if (selectedPaymentMethod === "upi") {
-    const input = document.getElementById("upi-id");
-    if (input?.dataset.verified !== "true") { toast("Please verify your UPI ID first.", "error"); return false; }
-  }
-  if (selectedPaymentMethod === "card") {
-    const num  = document.getElementById("card-number")?.value.replace(/\s/g, "");
-    const exp  = document.getElementById("card-expiry")?.value;
-    const cvv  = document.getElementById("card-cvv")?.value;
-    const name = document.getElementById("card-name")?.value;
-    if (!num || num.length !== 16 || !/^\d{2}\/\d{2}$/.test(exp) || cvv?.length < 3 || !name?.trim()) {
-      toast("Please complete valid card details.", "error"); return false;
-    }
-  }
-  if (selectedPaymentMethod === "netbanking" && !document.querySelector('[data-bank-option][aria-pressed="true"]')) {
-    toast("Please select a bank.", "error"); return false;
-  }
   return true;
+}
+
+/* Hide "Pay online" when the server has Razorpay disabled */
+async function initPaymentOptions() {
+  const cfg = await apiGetPaymentConfig();
+  if (cfg && cfg.enabled) return;
+  document.querySelector('[data-payment-option="online"]')?.classList.add("hidden");
+  if (selectedPaymentMethod === "online") selectPaymentMethod("cod");
+}
+
+function clearLocalCart() {
+  cart = []; appliedCoupon = null;
+  saveJSON(STORAGE.cart, cart);
+  saveJSON(STORAGE.coupon, null);
+  updateCartCount();
+}
+
+async function showOrderSuccess(order) {
+  await syncOrdersFromAPI();
+  currentOrder = orders.find((o) => o.orderId === order._id) || orders[0] || null;
+  clearLocalCart();
+  document.getElementById("success-order-id").textContent = "#" + (order._id || "N/A");
+  document.getElementById("success-amount").textContent = formatINR(order.totalPrice || 0);
+  const delivery = new Date();
+  delivery.setDate(delivery.getDate() + 4);
+  document.getElementById("success-delivery").textContent = delivery.toLocaleDateString("en-IN", { day: "2-digit", month: "long", year: "numeric" });
+  showTab("success");
+}
+
+/* Shared by checkout and "Pay now": open Razorpay Checkout for an existing Online order */
+async function payOrderOnline(order) {
+  const orderId = order._id || order.orderId;
+  const modal = document.getElementById("processing-modal");
+  const closeModal = () => modal?.classList.add("hidden");
+  const goOrders = async () => { await syncOrdersFromAPI(); showTab("orders"); };
+  modal?.classList.remove("hidden");
+
+  const rz = await apiCreateRazorpayOrder(orderId);
+  if (!rz) {
+    closeModal();
+    toast(apiErrorMessage("Could not start payment"), "error");
+    await goOrders();
+    return;
+  }
+  try {
+    await loadRazorpay();
+  } catch (e) {
+    closeModal();
+    toast("Could not load the payment window. Please try again from Orders.", "error");
+    await goOrders();
+    return;
+  }
+  closeModal();
+
+  const rzp = new Razorpay({
+    key: rz.keyId,
+    amount: rz.amount,
+    currency: rz.currency,
+    name: rz.name,
+    description: "Order #" + String(orderId).slice(-8).toUpperCase(),
+    order_id: rz.razorpayOrderId,
+    prefill: rz.prefill,
+    theme: { color: "#1c1917" },
+    handler: async (r) => {
+      modal?.classList.remove("hidden");
+      const paid = await apiVerifyRazorpay(orderId, r);
+      const status = lastApiStatus;
+      const message = apiErrorMessage("Payment could not be confirmed");
+      closeModal();
+      if (paid && status === 200) { await showOrderSuccess(paid); return; }
+      if (paid) { toast("Payment processing. We'll confirm shortly.", "info"); await goOrders(); return; }
+      toast(message, "error");
+      await goOrders();
+    },
+    modal: {
+      ondismiss: async () => {
+        toast("Payment not completed. You can retry from Orders.", "info");
+        await goOrders();
+      },
+    },
+  });
+  rzp.on("payment.failed", (e) => toast(e?.error?.description || "Payment failed. Please try again.", "error"));
+  rzp.open();
 }
 
 async function processPayment() {
@@ -329,8 +413,7 @@ async function processPayment() {
   const modal = document.getElementById("processing-modal");
   if (modal) modal.classList.remove("hidden");
 
-  const paymentMethodMap = { cod: "COD", upi: "UPI", card: "Card", netbanking: "NetBanking" };
-  const apiPaymentMethod = paymentMethodMap[selectedPaymentMethod] || selectedPaymentMethod;
+  const apiPaymentMethod = selectedPaymentMethod === "online" ? "Online" : "COD";
 
   if (isLoggedIn()) {
     try {
@@ -355,34 +438,20 @@ async function processPayment() {
         return;
       }
 
-      const paymentDetails = {};
-      if (selectedPaymentMethod === "upi") paymentDetails.upiId = document.getElementById("upi-id")?.value;
-      if (selectedPaymentMethod === "card") paymentDetails.cardLast4 = (document.getElementById("card-number")?.value || "").replace(/\s/g, "").slice(-4);
-      if (selectedPaymentMethod === "netbanking") paymentDetails.bankName = document.querySelector('[data-bank-option][aria-pressed="true"]')?.textContent;
+      if (apiPaymentMethod === "Online") {
+        /* The server moved the cart into the order; the payment can be retried from Orders */
+        clearLocalCart();
+        await payOrderOnline(orderResult);
+        return;
+      }
 
-      console.log("[Payment] Saving payment...", { orderId: orderResult._id, method: apiPaymentMethod, details: paymentDetails });
-      const paymentResult = await apiCreatePayment(orderResult._id, apiPaymentMethod, paymentDetails);
-      console.log("[Payment] Payment saved:", paymentResult);
-
+      const paymentResult = await apiCreatePayment(orderResult._id, apiPaymentMethod, {});
       if (!paymentResult || paymentResult.message) {
         console.warn("[Payment] Payment record save failed (order still created):", paymentResult?.message);
       }
 
-      setTimeout(async () => {
-        if (modal) modal.classList.add("hidden");
-        await syncOrdersFromAPI();
-        currentOrder = orders[0] || null;
-        cart = []; appliedCoupon = null;
-        saveJSON(STORAGE.cart, cart);
-        saveJSON(STORAGE.coupon, null);
-        updateCartCount();
-        document.getElementById("success-order-id").textContent = "#" + (orderResult._id || "N/A");
-        document.getElementById("success-amount").textContent = formatINR(orderResult.totalPrice || 0);
-        const delivery = new Date();
-        delivery.setDate(delivery.getDate() + 4);
-        document.getElementById("success-delivery").textContent = delivery.toLocaleDateString("en-IN", { day: "2-digit", month: "long", year: "numeric" });
-        showTab("success");
-      }, 2200);
+      if (modal) modal.classList.add("hidden");
+      await showOrderSuccess(orderResult);
       return;
     } catch (e) {
       console.error("[Payment] Backend error:", e.message);
@@ -460,6 +529,7 @@ function renderTracking(orderId) {
     <div class="card mb-6 p-6">
       <p class="text-sm text-stone-500">Order ID</p>
       <p class="break-all text-lg font-semibold">#${esc(order.orderId)}</p>
+      <p class="mt-2 text-sm text-stone-500">Payment: <span class="font-medium text-stone-900">${esc(paymentLabel(order))}</span></p>
     </div>
     <div class="card overflow-x-auto p-6 sm:p-8">
       <div class="relative flex min-w-[560px] items-start justify-between">
@@ -504,8 +574,8 @@ function renderInvoice(orderId) {
       </div>
       <div class="text-right">
         <p class="eyebrow mb-1">Payment</p>
-        <p class="font-medium text-stone-900 capitalize">${esc(order.paymentMethod)}</p>
-        <p class="text-emerald-700 font-medium">${esc(order.paymentStatus)}</p>
+        <p class="font-medium text-stone-900">${esc(paymentLabel(order))}</p>
+        ${order.paymentMethod === "Online" || order.paymentMethod === "COD" ? "" : `<p class="text-emerald-700 font-medium">${esc(order.paymentStatus)}</p>`}
       </div>
     </div>
     <table class="w-full text-sm mb-6">
@@ -672,6 +742,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   renderStaticIcons();
   updateSidebarAuth();
   showTab(readHashTab());
+  initPaymentOptions();
   /* Links to account.html#cart (header icons, "Go to cart") only change the hash
      when we are already on this page, so switch tabs on hashchange too. */
   window.addEventListener("hashchange", () => showTab(readHashTab()));
@@ -721,22 +792,19 @@ document.addEventListener("DOMContentLoaded", async () => {
     const payOpt = e.target.closest("[data-payment-option]");
     if (payOpt) { selectPaymentMethod(payOpt.dataset.paymentOption); return; }
 
-    // bank option
-    const bankOpt = e.target.closest("[data-bank-option]");
-    if (bankOpt) {
-      document.querySelectorAll("[data-bank-option]").forEach((b) => {
-        b.classList.remove("border-stone-900", "bg-stone-50");
-        b.setAttribute("aria-pressed", "false");
-      });
-      bankOpt.classList.add("border-stone-900", "bg-stone-50");
-      bankOpt.setAttribute("aria-pressed", "true"); return;
-    }
-
-    // verify UPI
-    if (e.target.closest("#verify-upi-btn")) { verifyUPI(); return; }
-
-    // pay now
+    // pay now (checkout)
     if (e.target.closest("#pay-now-btn")) { processPayment(); return; }
+
+    // pay now (unpaid online order in Orders)
+    const payNowBtn = e.target.closest("[data-pay-now]");
+    if (payNowBtn) {
+      const ord = orders.find((o) => o.orderId === payNowBtn.dataset.payNow);
+      if (ord && !payNowBtn.disabled) {
+        payNowBtn.disabled = true;
+        await payOrderOnline(ord);
+      }
+      return;
+    }
 
     // retry / change payment
     if (e.target.closest("#retry-payment-btn") || e.target.closest("#change-payment-btn")) { showTab("checkout"); return; }
@@ -777,16 +845,4 @@ document.addEventListener("DOMContentLoaded", async () => {
   // Register form submit
   const registerForm = document.getElementById("register-form");
   if (registerForm) registerForm.addEventListener("submit", handleRegister);
-
-  document.body.addEventListener("input", (e) => {
-    if (e.target.name === "card-number-input") {
-      let v = e.target.value.replace(/\D/g, "").slice(0, 16);
-      e.target.value = v.replace(/(.{4})/g, "$1 ").trim();
-    }
-    if (e.target.name === "card-expiry-input") {
-      let v = e.target.value.replace(/\D/g, "").slice(0, 4);
-      if (v.length > 2) v = v.slice(0, 2) + "/" + v.slice(2);
-      e.target.value = v;
-    }
-  });
 });

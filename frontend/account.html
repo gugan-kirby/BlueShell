@@ -239,70 +239,28 @@
             <section class="card p-6">
               <h2 class="text-lg font-semibold">BlueShell secure checkout</h2>
               <p class="mb-5 mt-1 text-sm text-stone-500">Choose a payment method</p>
-              <div class="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                <label data-payment-option="upi" class="relative cursor-pointer">
-                  <input type="radio" name="payment-method" value="upi" class="peer sr-only" />
+              <div class="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <label data-payment-option="online" class="relative cursor-pointer">
+                  <input type="radio" name="payment-method" value="online" class="peer sr-only" />
                   <span class="card flex h-full flex-col items-center gap-2 px-4 py-4 text-center text-stone-700 transition-colors hover:border-stone-400 peer-checked:border-stone-900 peer-checked:ring-1 peer-checked:ring-stone-900 peer-focus-visible:ring-2 peer-focus-visible:ring-brand-500 peer-focus-visible:ring-offset-2">
-                    <span data-icon="smartphone" data-icon-class="w-6 h-6"></span>
-                    <span class="text-xs font-medium text-stone-900">UPI</span>
-                  </span>
-                </label>
-                <label data-payment-option="card" class="relative cursor-pointer">
-                  <input type="radio" name="payment-method" value="card" class="peer sr-only" />
-                  <span class="card flex h-full flex-col items-center gap-2 px-4 py-4 text-center text-stone-700 transition-colors hover:border-stone-400 peer-checked:border-stone-900 peer-checked:ring-1 peer-checked:ring-stone-900 peer-focus-visible:ring-2 peer-focus-visible:ring-brand-500 peer-focus-visible:ring-offset-2">
-                    <span data-icon="card" data-icon-class="w-6 h-6"></span>
-                    <span class="text-xs font-medium text-stone-900">Card</span>
-                  </span>
-                </label>
-                <label data-payment-option="netbanking" class="relative cursor-pointer">
-                  <input type="radio" name="payment-method" value="netbanking" class="peer sr-only" />
-                  <span class="card flex h-full flex-col items-center gap-2 px-4 py-4 text-center text-stone-700 transition-colors hover:border-stone-400 peer-checked:border-stone-900 peer-checked:ring-1 peer-checked:ring-stone-900 peer-focus-visible:ring-2 peer-focus-visible:ring-brand-500 peer-focus-visible:ring-offset-2">
-                    <span data-icon="bank" data-icon-class="w-6 h-6"></span>
-                    <span class="text-xs font-medium text-stone-900">Net Banking</span>
+                    <span class="flex items-center gap-2"><span data-icon="smartphone" data-icon-class="w-6 h-6"></span><span data-icon="card" data-icon-class="w-6 h-6"></span></span>
+                    <span class="text-sm font-medium text-stone-900">Pay online</span>
+                    <span class="text-xs text-stone-500">UPI, cards, net banking, wallets</span>
                   </span>
                 </label>
                 <label data-payment-option="cod" class="relative cursor-pointer">
                   <input type="radio" name="payment-method" value="cod" class="peer sr-only" />
                   <span class="card flex h-full flex-col items-center gap-2 px-4 py-4 text-center text-stone-700 transition-colors hover:border-stone-400 peer-checked:border-stone-900 peer-checked:ring-1 peer-checked:ring-stone-900 peer-focus-visible:ring-2 peer-focus-visible:ring-brand-500 peer-focus-visible:ring-offset-2">
                     <span data-icon="cash" data-icon-class="w-6 h-6"></span>
-                    <span class="text-xs font-medium text-stone-900">Cash on Delivery</span>
+                    <span class="text-sm font-medium text-stone-900">Cash on Delivery</span>
                   </span>
                 </label>
               </div>
-              <!-- UPI panel -->
-              <div data-payment-panel="upi" class="hidden">
-                <label for="upi-id" class="label">UPI ID</label>
-                <div class="mb-2 flex gap-2">
-                  <input id="upi-id" placeholder="example@upi" class="input flex-1" />
-                  <button id="verify-upi-btn" type="button" class="btn btn-secondary">Verify UPI</button>
-                </div>
-                <div id="upi-verify-message" class="mb-4"></div>
-                <div class="flex flex-wrap gap-3">
-                  <span class="rounded-lg border border-stone-200 px-3 py-2 text-xs font-medium text-stone-600">Google Pay</span>
-                  <span class="rounded-lg border border-stone-200 px-3 py-2 text-xs font-medium text-stone-600">PhonePe</span>
-                  <span class="rounded-lg border border-stone-200 px-3 py-2 text-xs font-medium text-stone-600">Paytm</span>
-                  <span class="rounded-lg border border-stone-200 px-3 py-2 text-xs font-medium text-stone-600">BHIM</span>
-                </div>
-              </div>
-              <!-- Card panel -->
-              <div data-payment-panel="card" class="hidden">
-                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <input id="card-number" name="card-number-input" placeholder="XXXX XXXX XXXX XXXX" aria-label="Card number" class="input sm:col-span-2" />
-                  <input id="card-expiry" name="card-expiry-input" placeholder="MM/YY" aria-label="Expiry date" class="input" />
-                  <input id="card-cvv" placeholder="CVV" aria-label="CVV" maxlength="4" type="password" class="input" />
-                  <input id="card-name" placeholder="Cardholder name" aria-label="Cardholder name" class="input sm:col-span-2" />
-                </div>
-                <p class="mt-3 flex items-center gap-1.5 text-xs text-stone-500"><span data-icon="shield" data-icon-class="w-4 h-4"></span> Frontend demo only. Card details are never stored.</p>
-              </div>
-              <!-- Net Banking panel -->
-              <div data-payment-panel="netbanking" class="hidden">
-                <div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                  <button type="button" data-bank-option aria-pressed="false" class="rounded-lg border border-stone-300 px-3 py-3 text-sm font-medium text-stone-700 transition-colors hover:border-stone-500">SBI</button>
-                  <button type="button" data-bank-option aria-pressed="false" class="rounded-lg border border-stone-300 px-3 py-3 text-sm font-medium text-stone-700 transition-colors hover:border-stone-500">HDFC Bank</button>
-                  <button type="button" data-bank-option aria-pressed="false" class="rounded-lg border border-stone-300 px-3 py-3 text-sm font-medium text-stone-700 transition-colors hover:border-stone-500">ICICI Bank</button>
-                  <button type="button" data-bank-option aria-pressed="false" class="rounded-lg border border-stone-300 px-3 py-3 text-sm font-medium text-stone-700 transition-colors hover:border-stone-500">Axis Bank</button>
-                  <button type="button" data-bank-option aria-pressed="false" class="rounded-lg border border-stone-300 px-3 py-3 text-sm font-medium text-stone-700 transition-colors hover:border-stone-500">Other Banks</button>
-                </div>
+              <!-- Online panel -->
+              <div data-payment-panel="online" class="hidden">
+                <p class="mb-1 text-sm font-medium">Pay online</p>
+                <p class="mb-2 text-sm text-stone-500">You will complete payment in a secure Razorpay window after placing the order.</p>
+                <p class="flex items-center gap-1.5 text-xs text-stone-500"><span data-icon="shield" data-icon-class="w-4 h-4"></span> Secured by Razorpay</p>
               </div>
               <!-- COD panel -->
               <div data-payment-panel="cod" class="hidden">
