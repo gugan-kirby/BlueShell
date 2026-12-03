@@ -1,9 +1,10 @@
-const express       = require("express");
-const Order         = require("../models/Order");
-const Cart          = require("../models/Cart");
-const Product       = require("../models/Product");
-const Payment       = require("../models/Payment");
-const { adminOnly } = require("../middleware/auth");
+const express         = require("express");
+const Order           = require("../models/Order");
+const Cart            = require("../models/Cart");
+const Product         = require("../models/Product");
+const Payment         = require("../models/Payment");
+const { adminOnly }   = require("../middleware/auth");
+const { discountFor } = require("../utils/pricing");
 
 const router = express.Router();
 
@@ -42,7 +43,8 @@ router.post("/", async (req, res) => {
 
     const itemsPrice  = cart.items.reduce((s, i) => s + i.price * i.quantity, 0);
     const deliveryFee = itemsPrice >= 999 ? 0 : 99;
-    const totalPrice  = Math.max(0, itemsPrice - (cart.discountAmount || 0)) + deliveryFee;
+    const discountAmount = discountFor(cart.coupon, itemsPrice);
+    const totalPrice  = Math.max(0, itemsPrice - discountAmount) + deliveryFee;
 
     const order = await Order.create({
       user:            userId,
@@ -51,7 +53,7 @@ router.post("/", async (req, res) => {
       paymentMethod,
       itemsPrice,
       deliveryFee,
-      discountAmount:  cart.discountAmount || 0,
+      discountAmount,
       totalPrice,
       coupon:          cart.coupon || null,
       status:          "Pending",

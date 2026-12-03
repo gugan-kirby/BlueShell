@@ -1,12 +1,12 @@
-const express                     = require("express");
-const Cart                        = require("../models/Cart");
-const Product                     = require("../models/Product");
-const { adminOnly, optionalAuth } = require("../middleware/auth");
-const { ownerFrom }               = require("../middleware/owner");
-const { isObjectId }              = require("../utils/ids");
+const express                                         = require("express");
+const Cart                                            = require("../models/Cart");
+const Product                                         = require("../models/Product");
+const { adminOnly, optionalAuth }                     = require("../middleware/auth");
+const { ownerFrom }                                   = require("../middleware/owner");
+const { isObjectId }                                  = require("../utils/ids");
+const { normalizeCoupon, isValidCoupon, discountFor } = require("../utils/pricing");
 
 const router  = express.Router();
-const COUPONS = { BLUESHELL10: 0.10, WELCOME20: 0.20, SAVE500: 500 };
 
 const fromParam = ownerFrom((req) => req.params.userId);
 const fromBody  = ownerFrom((req) => req.body?.userId);
@@ -24,7 +24,7 @@ function parseQty(value) {
 /* Shared totals helper */
 function computeTotals(cart) {
   const subtotal = cart.items.reduce((s, i) => s + i.price * i.quantity, 0);
-  const discountAmount = Math.min(cart.discountAmount || 0, subtotal);
+  const discountAmount = discountFor(cart.coupon, subtotal);
   const total = Math.max(0, subtotal - discountAmount);
   return {
     items:          cart.items,
@@ -176,21 +176,19 @@ router.delete("/:userId/items/:productId", optionalAuth, fromParam, async (req, 
 router.post("/coupon", optionalAuth, fromBody, async (req, res) => {
   try {
     const { code } = req.body;
-    const rule = COUPONS[String(code || "").toUpperCase()];
-    if (!rule) return res.status(400).json({ success: false, message: "Invalid coupon code" });
+    if (!isValidCoupon(code)) return res.status(400).json({ success: false, message: "Invalid coupon code" });
 
     const cart = await Cart.findOne({ user: req.ownerId });
     if (!cart) return res.status(404).json({ success: false, message: "Cart not found" });
 
     const subtotal = cart.items.reduce((s, i) => s + i.price * i.quantity, 0);
-    cart.coupon = String(code).toUpperCase();
-    cart.discountAmount = rule < 1 ? subtotal * rule : Math.min(rule, subtotal);
+    cart.coupon = normalizeCoupon(code);
     await cart.save();
 
     res.json({
       success: true,
       message: "Coupon applied",
-      data: { coupon: cart.coupon, discountAmount: Math.round(cart.discountAmount) },
+      data: { coupon: cart.coupon, discountAmount: Math.round(discountFor(cart.coupon, subtotal)) },
     });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
