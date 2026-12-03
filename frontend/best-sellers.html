@@ -14,41 +14,26 @@
 
 
 <main id="main">
-  <!-- Hero -->
-  <section class="relative overflow-hidden py-20 min-h-[260px] flex items-center">
-    <!-- Background image -->
-    <div class="absolute inset-0">
-      <img src="https://images.unsplash.com/photo-1607082348824-0a96f2a4b9da?w=1400&q=90&fit=crop" alt="" class="w-full h-full object-cover" />
-      <div class="absolute inset-0 bg-gradient-to-r from-amber-900/85 via-amber-700/55 to-amber-500/20"></div>
-    </div>
-    <!-- Content -->
-    <div class="relative z-10 mx-auto w-full max-w-[1440px] px-6 lg:px-10">
-      <span class="inline-block px-3 py-1 rounded-full bg-white/20 backdrop-blur-sm text-white text-xs font-semibold mb-4">🏆 Customer Favourites</span>
-      <h1 class="font-display text-3xl sm:text-5xl font-extrabold text-white mb-3 drop-shadow-lg">Best Sellers</h1>
-      <p class="text-white/80 text-sm sm:text-base max-w-md">The most loved products, ranked by ratings and reviews.</p>
-    </div>
-  </section>
+  <div class="container-page pt-10 pb-16">
+    <nav aria-label="Breadcrumb" class="text-sm text-stone-500"><a href="index.html" class="hover:text-stone-900">Home</a> <span class="mx-1">/</span> <span class="text-stone-900">Best sellers</span></nav>
+    <h1 class="mt-3 text-3xl font-semibold tracking-tight">Best sellers</h1>
+    <p class="mt-2 text-stone-500">The most loved products, ranked by ratings and reviews.</p>
 
-  <div class="mx-auto w-full max-w-[1440px] px-6 lg:px-10 py-10">
-    <!-- Top pick banner -->
-    <div id="top-pick-banner" class="mb-8"></div>
-
-    <!-- Filter tabs -->
-    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
-      <p id="bs-product-count" class="text-sm text-slate-500"></p>
-      <div class="flex flex-wrap gap-2">
-        <button data-bs-filter="All"         class="bg-blue-600 text-white text-xs font-semibold px-4 py-2 rounded-full transition">All</button>
-        <button data-bs-filter="Men"         class="bg-white text-slate-600 border border-slate-200 text-xs font-semibold px-4 py-2 rounded-full transition">Men</button>
-        <button data-bs-filter="Women"       class="bg-white text-slate-600 border border-slate-200 text-xs font-semibold px-4 py-2 rounded-full transition">Women</button>
-        <button data-bs-filter="Shoes"       class="bg-white text-slate-600 border border-slate-200 text-xs font-semibold px-4 py-2 rounded-full transition">Shoes</button>
-        <button data-bs-filter="Electronics" class="bg-white text-slate-600 border border-slate-200 text-xs font-semibold px-4 py-2 rounded-full transition">Electronics</button>
-        <button data-bs-filter="Beauty"      class="bg-white text-slate-600 border border-slate-200 text-xs font-semibold px-4 py-2 rounded-full transition">Beauty</button>
-        <button data-bs-filter="Sports"      class="bg-white text-slate-600 border border-slate-200 text-xs font-semibold px-4 py-2 rounded-full transition">Sports</button>
+    <div class="mt-8 flex flex-col gap-4 border-b border-stone-200 pb-4 sm:flex-row sm:items-center sm:justify-between">
+      <p id="bs-product-count" class="text-sm text-stone-500"></p>
+      <div class="-mx-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0" role="group" aria-label="Filter by category">
+          <button type="button" data-bs-filter="All" class="rounded-full border border-stone-900 bg-stone-900 px-4 py-1.5 text-sm font-medium text-white transition-colors">All</button>
+          <button type="button" data-bs-filter="Men" class="rounded-full border border-stone-200 bg-white px-4 py-1.5 text-sm font-medium text-stone-700 transition-colors hover:border-stone-300">Men</button>
+          <button type="button" data-bs-filter="Women" class="rounded-full border border-stone-200 bg-white px-4 py-1.5 text-sm font-medium text-stone-700 transition-colors hover:border-stone-300">Women</button>
+          <button type="button" data-bs-filter="Shoes" class="rounded-full border border-stone-200 bg-white px-4 py-1.5 text-sm font-medium text-stone-700 transition-colors hover:border-stone-300">Shoes</button>
+          <button type="button" data-bs-filter="Electronics" class="rounded-full border border-stone-200 bg-white px-4 py-1.5 text-sm font-medium text-stone-700 transition-colors hover:border-stone-300">Electronics</button>
+          <button type="button" data-bs-filter="Beauty" class="rounded-full border border-stone-200 bg-white px-4 py-1.5 text-sm font-medium text-stone-700 transition-colors hover:border-stone-300">Beauty</button>
+          <button type="button" data-bs-filter="Sports" class="rounded-full border border-stone-200 bg-white px-4 py-1.5 text-sm font-medium text-stone-700 transition-colors hover:border-stone-300">Sports</button>
       </div>
     </div>
 
-    <div id="bestsellers-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5"></div>
-    <div id="bs-pagination" class="flex gap-2 justify-center mt-10 flex-wrap"></div>
+    <div id="bestsellers-grid" class="mt-8 grid grid-cols-2 gap-x-4 gap-y-10 sm:gap-x-6 md:grid-cols-3 lg:grid-cols-4"></div>
+    <div id="bs-pagination" class="mt-12 flex flex-wrap justify-center gap-2"></div>
   </div>
 </main>
 

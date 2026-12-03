@@ -7,7 +7,7 @@ let naPage = 1;
 const NA_PER_PAGE = 8;
 
 function getNewArrivalsFiltered() {
-  let list = products.slice().reverse(); // newest last → reversed = newest first
+  let list = products.slice().reverse(); // newest last, so reversed gives newest first
   if (newArrivalFilter !== "All") list = list.filter((p) => p.category === newArrivalFilter);
   return list;
 }
@@ -35,8 +35,8 @@ function renderNewArrivals() {
   if (totalPages <= 1) { pag.innerHTML = ""; return; }
   let html = "";
   for (let i = 1; i <= totalPages; i++) {
-    html += `<button data-na-page="${i}" class="w-9 h-9 rounded-lg text-sm font-semibold ${
-      naPage === i ? "bg-blue-600 text-white" : "bg-white border border-slate-200 text-slate-600 hover:border-blue-400"
+    html += `<button type="button" data-na-page="${i}" class="w-9 h-9 rounded-lg text-sm font-semibold ${
+      naPage === i ? "bg-stone-900 text-white" : "bg-white border border-stone-200 text-stone-700 hover:border-stone-400"
     }">${i}</button>`;
   }
   pag.innerHTML = html;
@@ -47,6 +47,9 @@ function refreshPageGrids() {
 }
 
 document.addEventListener("DOMContentLoaded", async () => {
+  const naGrid = document.getElementById("newarrivals-grid");
+  if (naGrid) naGrid.innerHTML = skeletonGrid(8);
+
   await loadProductsFromAPI();
   await syncCartFromAPI();
   await syncWishlistFromAPI();
@@ -62,12 +65,12 @@ document.addEventListener("DOMContentLoaded", async () => {
       naPage = 1;
       document.querySelectorAll("[data-arrival-filter]").forEach((b) => {
         const active = b === filterBtn;
-        b.classList.toggle("bg-blue-600",   active);
-        b.classList.toggle("text-white",    active);
-        b.classList.toggle("bg-white",      !active);
-        b.classList.toggle("text-slate-600",!active);
-        b.classList.toggle("border",        !active);
-        b.classList.toggle("border-slate-200", !active);
+        b.classList.toggle("bg-stone-900",     active);
+        b.classList.toggle("border-stone-900", active);
+        b.classList.toggle("text-white",       active);
+        b.classList.toggle("bg-white",         !active);
+        b.classList.toggle("border-stone-200", !active);
+        b.classList.toggle("text-stone-700",   !active);
       });
       renderNewArrivals();
       return;
