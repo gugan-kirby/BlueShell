@@ -56,7 +56,7 @@ function renderTopPicksBanner() {
         <span class="inline-block px-2 py-0.5 bg-amber-100 text-amber-700 text-xs font-semibold rounded-full mb-2">🏆 #1 Best Seller</span>
         <h3 class="font-display font-bold text-lg text-slate-900">${esc(top.name)}</h3>
         <div class="flex items-center gap-1 text-amber-500 text-sm justify-center sm:justify-start mt-1">
-          <span>${starString(top.rating)}</span>
+          <span>${starsHTML(top.rating)}</span>
           <span class="text-slate-400 text-xs">${Number(top.rating)} · ${Number(top.reviews)} reviews</span>
         </div>
         <p class="text-base font-bold text-slate-900 mt-1">${formatINR(top.price)}</p>

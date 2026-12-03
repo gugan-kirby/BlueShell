@@ -171,7 +171,7 @@ function renderTestimonials() {
           ${t.verified ? `<p class="text-[11px] text-emerald-600 font-medium">✓ Verified Purchase</p>` : ""}
         </div>
       </div>
-      <div class="text-amber-500 text-sm">${starString(t.rating)}</div>
+      <div class="text-amber-500 text-sm">${starsHTML(t.rating)}</div>
       <p class="text-sm text-slate-600 leading-relaxed">${t.text}</p>
     </div>`).join("");
 }

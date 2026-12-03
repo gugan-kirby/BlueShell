@@ -412,41 +412,53 @@ let currentOrder          = null;
 function formatINR(n) {
   return "₹" + Math.round(n).toLocaleString("en-IN");
 }
-function starString(rating) {
-  const full = Math.round(rating);
-  return "★".repeat(full) + "☆".repeat(5 - full);
-}
 function findProduct(id) {
   return products.find((p) => String(p.id) === String(id));
 }
 function toast(message, type = "success") {
   const container = document.getElementById("toast-container");
   if (!container) return;
-  const colors = { success: "bg-emerald-600", error: "bg-red-600", info: "bg-slate-800" };
+  const icons = {
+    success: icon("check-circle", "w-5 h-5 shrink-0 text-emerald-700"),
+    error:   icon("alert-circle", "w-5 h-5 shrink-0 text-red-700"),
+    info:    icon("info", "w-5 h-5 shrink-0 text-stone-500"),
+  };
   const el = document.createElement("div");
-  el.className = `${colors[type]} text-white px-4 py-3 rounded-xl shadow-lg text-sm font-medium flex items-center gap-2 animate-[fadeIn_.25s_ease]`;
+  el.className = "card flex items-center gap-3 px-4 py-3 text-sm text-stone-900 shadow-lg transition-all duration-300";
+  el.setAttribute("role", type === "error" ? "alert" : "status");
+  el.innerHTML = icons[type] || icons.info; /* constant icon markup only */
   const span = document.createElement("span");
   span.textContent = message; /* plain text: server messages are never parsed as HTML */
   el.appendChild(span);
   container.appendChild(el);
   setTimeout(() => {
-    el.classList.add("opacity-0", "-translate-y-2");
-    el.style.transition = "all .3s ease";
+    el.classList.add("opacity-0", "translate-y-2");
     setTimeout(() => el.remove(), 300);
   }, 2400);
 }
 function emptyStateHTML(title, sub, action) {
   return `
-  <div class="col-span-full flex flex-col items-center justify-center text-center py-20 gap-3">
-    <div class="w-16 h-16 rounded-full bg-blue-50 flex items-center justify-center text-blue-500 text-2xl">✕</div>
-    <p class="font-semibold text-slate-900">${esc(title)}</p>
-    <p class="text-sm text-slate-500">${esc(sub)}</p>
-    ${action ? `<button data-action="${esc(action)}" class="mt-2 text-sm font-semibold text-blue-600 hover:underline">Clear filters</button>` : ""}
+  <div class="col-span-full flex flex-col items-center justify-center gap-3 py-20 text-center">
+    <div class="flex h-14 w-14 items-center justify-center rounded-full bg-stone-100 text-stone-500">${icon("bag", "w-6 h-6")}</div>
+    <p class="font-medium text-stone-900">${esc(title)}</p>
+    <p class="text-sm text-stone-500">${esc(sub)}</p>
+    ${action ? `<button data-action="${esc(action)}" class="btn btn-secondary btn-sm mt-2">Clear filters</button>` : ""}
   </div>`;
 }
 function alertHTML(text, type) {
-  const styles = { success: "bg-emerald-50 text-emerald-700 border-emerald-200", error: "bg-red-50 text-red-600 border-red-200" };
-  return `<div class="text-xs font-medium border ${styles[type]} rounded-lg px-3 py-2 mt-2">${esc(text)}</div>`;
+  const styles = {
+    success: { box: "border-emerald-200 bg-emerald-50 text-emerald-700", ic: icon("check-circle", "w-4 h-4 shrink-0") },
+    error:   { box: "border-red-200 bg-red-50 text-red-700",             ic: icon("alert-circle", "w-4 h-4 shrink-0") },
+  };
+  const st = styles[type] || styles.error;
+  return `<div class="mt-2 flex w-full items-start gap-2 rounded-lg border px-3 py-2 text-sm ${st.box}">${st.ic}<span>${esc(text)}</span></div>`;
+}
+
+/* Placeholder grid items shown while products load */
+function skeletonGrid(n) {
+  return Array.from({ length: n }, () =>
+    `<div><div class="skeleton aspect-square"></div><div class="skeleton mt-3 h-4 w-3/4"></div><div class="skeleton mt-2 h-4 w-1/3"></div></div>`
+  ).join("");
 }
 
 /* ---------------------------------------------------------
@@ -454,31 +466,33 @@ function alertHTML(text, type) {
 --------------------------------------------------------- */
 function productCardHTML(p) {
   const inWishlist = wishlist.includes(String(p.id));
+  const tag = p.discount
+    ? `<span class="badge absolute left-3 top-3 bg-white text-stone-900">-${Number(p.discount)}%</span>`
+    : p.badge
+      ? `<span class="badge absolute left-3 top-3 bg-white">${esc(p.badge)}</span>`
+      : "";
   return `
-  <div class="product-card group relative bg-white rounded-2xl border border-slate-200 shadow-sm hover:shadow-xl transition duration-300 overflow-hidden flex flex-col">
-    <div class="relative overflow-hidden aspect-square bg-slate-50 cursor-pointer" data-open-quickview="${esc(p.id)}">
-      <img src="${safeUrl(productImage(p.image))}" alt="${esc(p.name)}" class="w-full h-full object-cover transition duration-500 group-hover:scale-105" />
-      ${p.discount ? `<span class="absolute top-3 right-3 bg-blue-600 text-white text-xs font-semibold px-2 py-1 rounded-full">-${Number(p.discount)}%</span>` : ""}
-      ${p.badge ? `<span class="absolute top-3 left-3 bg-amber-500 text-white text-[11px] font-semibold px-2 py-1 rounded-full">${esc(p.badge)}</span>` : ""}
-      <button data-toggle-wishlist="${esc(p.id)}" aria-label="Toggle wishlist" class="absolute bottom-3 right-3 z-10 w-9 h-9 rounded-full bg-white/90 backdrop-blur flex items-center justify-center shadow hover:scale-110 transition ${inWishlist ? "text-blue-600" : "text-slate-500"}">
-        <svg viewBox="0 0 24 24" width="18" height="18" fill="${inWishlist ? "currentColor" : "none"}" stroke="currentColor" stroke-width="2"><path d="M12 21s-7.5-4.6-10-9.1C.6 8.3 2.4 4.5 6 4c2.1-.3 3.9.8 6 3.1C14.1 4.8 15.9 3.7 18 4c3.6.5 5.4 4.3 4 7.9C19.5 16.4 12 21 12 21z"/></svg>
+  <div class="product-card group relative flex flex-col">
+    <div class="relative aspect-square cursor-pointer overflow-hidden rounded-xl bg-stone-100" data-open-quickview="${esc(p.id)}">
+      <img src="${safeUrl(productImage(p.image))}" alt="${esc(p.name)}" loading="lazy" class="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]" />
+      ${tag}
+      <button data-toggle-wishlist="${esc(p.id)}" aria-label="${inWishlist ? "Remove from wishlist" : "Add to wishlist"}" class="btn-icon absolute right-3 top-3 z-10 h-9 w-9 bg-white/90 shadow-sm">
+        ${icon("heart", inWishlist ? "w-[18px] h-[18px] fill-current text-stone-900" : "w-[18px] h-[18px] text-stone-700")}
       </button>
-      <div class="absolute inset-x-3 bottom-14 pointer-events-none group-hover:pointer-events-auto opacity-0 group-hover:opacity-100 transition translate-y-2 group-hover:translate-y-0">
-        <button data-open-quickview="${esc(p.id)}" class="w-full bg-white/95 text-slate-900 text-xs font-semibold py-2 rounded-lg shadow hover:bg-white">Quick View</button>
-      </div>
+      <button data-open-quickview="${esc(p.id)}" class="btn btn-secondary btn-sm pointer-events-none absolute inset-x-3 bottom-3 opacity-0 shadow-sm transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 focus-visible:pointer-events-auto focus-visible:opacity-100">${icon("eye", "w-4 h-4")}Quick view</button>
     </div>
-    <div class="p-4 flex flex-col gap-1 flex-1">
-      <p class="text-[11px] uppercase tracking-wide text-blue-600 font-semibold">${esc(p.category)}</p>
-      <h3 class="text-sm font-semibold text-slate-900 leading-snug">${esc(p.name)}</h3>
-      <div class="flex items-center gap-1 text-amber-500 text-xs">
-        <span>${starString(p.rating)}</span>
-        <span class="text-slate-400">(${Number(p.reviews)})</span>
+    <div class="flex flex-1 flex-col gap-1 pt-3">
+      <p class="eyebrow">${esc(p.category)}</p>
+      <h3 class="line-clamp-2 text-sm font-medium text-stone-900">${esc(p.name)}</h3>
+      <div class="flex items-center gap-1.5">
+        ${starsHTML(p.rating)}
+        <span class="text-xs text-stone-500">(${Number(p.reviews)})</span>
       </div>
-      <div class="mt-1 flex items-baseline gap-2">
-        <span class="text-base font-bold text-slate-900">${formatINR(p.price)}</span>
-        ${p.oldPrice ? `<span class="text-xs text-slate-400 line-through">${formatINR(p.oldPrice)}</span>` : ""}
+      <div class="flex items-baseline gap-2">
+        <span class="text-sm font-semibold text-stone-900">${formatINR(p.price)}</span>
+        ${p.oldPrice ? `<span class="text-xs text-stone-400 line-through">${formatINR(p.oldPrice)}</span>` : ""}
       </div>
-      <button data-add-cart="${esc(p.id)}" class="mt-3 w-full bg-slate-900 hover:bg-blue-600 text-white text-xs font-semibold py-2.5 rounded-lg transition">Add to Cart</button>
+      <button data-add-cart="${esc(p.id)}" class="btn btn-secondary btn-sm mt-2 w-full">Add to cart</button>
     </div>
   </div>`;
 }
@@ -486,23 +500,23 @@ function productCardHTML(p) {
 function productListRowHTML(p) {
   const inWishlist = wishlist.includes(String(p.id));
   return `
-  <div class="flex gap-4 bg-white rounded-2xl border border-slate-200 shadow-sm hover:shadow-xl transition p-4">
-    <div class="relative w-32 h-32 shrink-0 rounded-xl overflow-hidden bg-slate-50 cursor-pointer" data-open-quickview="${esc(p.id)}">
-      <img src="${safeUrl(productImage(p.image))}" class="w-full h-full object-cover" alt="${esc(p.name)}"/>
-      ${p.discount ? `<span class="absolute top-2 right-2 bg-blue-600 text-white text-[10px] font-semibold px-2 py-0.5 rounded-full">-${Number(p.discount)}%</span>` : ""}
+  <div class="card flex gap-4 p-4">
+    <div class="relative h-32 w-32 shrink-0 cursor-pointer overflow-hidden rounded-lg bg-stone-100" data-open-quickview="${esc(p.id)}">
+      <img src="${safeUrl(productImage(p.image))}" loading="lazy" class="h-full w-full object-cover" alt="${esc(p.name)}"/>
+      ${p.discount ? `<span class="badge absolute left-2 top-2 bg-white text-stone-900">-${Number(p.discount)}%</span>` : ""}
     </div>
-    <div class="flex-1 flex flex-col justify-center gap-1">
-      <p class="text-[11px] uppercase tracking-wide text-blue-600 font-semibold">${esc(p.category)}</p>
-      <h3 class="text-sm font-semibold text-slate-900">${esc(p.name)}</h3>
-      <div class="flex items-center gap-1 text-amber-500 text-xs"><span>${starString(p.rating)}</span><span class="text-slate-400">(${Number(p.reviews)})</span></div>
+    <div class="flex flex-1 flex-col justify-center gap-1">
+      <p class="eyebrow">${esc(p.category)}</p>
+      <h3 class="text-sm font-medium text-stone-900">${esc(p.name)}</h3>
+      <div class="flex items-center gap-1.5">${starsHTML(p.rating)}<span class="text-xs text-stone-500">(${Number(p.reviews)})</span></div>
       <div class="flex items-baseline gap-2">
-        <span class="text-base font-bold text-slate-900">${formatINR(p.price)}</span>
-        ${p.oldPrice ? `<span class="text-xs text-slate-400 line-through">${formatINR(p.oldPrice)}</span>` : ""}
+        <span class="text-sm font-semibold text-stone-900">${formatINR(p.price)}</span>
+        ${p.oldPrice ? `<span class="text-xs text-stone-400 line-through">${formatINR(p.oldPrice)}</span>` : ""}
       </div>
     </div>
-    <div class="flex flex-col gap-2 justify-center">
-      <button data-add-cart="${esc(p.id)}" class="bg-slate-900 hover:bg-blue-600 text-white text-xs font-semibold px-4 py-2 rounded-lg transition">Add to Cart</button>
-      <button data-toggle-wishlist="${esc(p.id)}" class="text-xs font-semibold px-4 py-2 rounded-lg border ${inWishlist ? "border-blue-600 text-blue-600" : "border-slate-300 text-slate-600"}">Wishlist</button>
+    <div class="flex flex-col justify-center gap-2">
+      <button data-add-cart="${esc(p.id)}" class="btn btn-primary btn-sm">Add to cart</button>
+      <button data-toggle-wishlist="${esc(p.id)}" aria-label="${inWishlist ? "Remove from wishlist" : "Add to wishlist"}" class="btn btn-secondary btn-sm">${icon("heart", inWishlist ? "w-4 h-4 fill-current" : "w-4 h-4")}${inWishlist ? "Saved" : "Save"}</button>
     </div>
   </div>`;
 }
@@ -672,32 +686,30 @@ function openProductModal(id) {
   if (!modal) return;
   const inWishlist = wishlist.includes(String(p.id));
   document.getElementById("quickview-body").innerHTML = `
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
-      <div class="rounded-2xl overflow-hidden bg-slate-50 aspect-square">
-        <img src="${safeUrl(productImage(p.image, 700, 700))}" class="w-full h-full object-cover" alt="${esc(p.name)}"/>
+    <div class="grid grid-cols-1 gap-8 md:grid-cols-2">
+      <div class="aspect-square overflow-hidden rounded-xl bg-stone-100">
+        <img src="${safeUrl(productImage(p.image, 700, 700))}" class="h-full w-full object-cover" alt="${esc(p.name)}"/>
       </div>
       <div class="flex flex-col gap-3">
-        <p class="text-xs uppercase tracking-wide text-blue-600 font-semibold">${esc(p.category)}</p>
-        <h2 class="text-2xl font-bold text-slate-900">${esc(p.name)}</h2>
-        <div class="flex items-center gap-2 text-amber-500 text-sm"><span>${starString(p.rating)}</span><span class="text-slate-400">${Number(p.rating)} (${Number(p.reviews)} reviews)</span></div>
+        <p class="eyebrow">${esc(p.category)}</p>
+        <h2 class="text-2xl font-semibold tracking-tight text-stone-900">${esc(p.name)}</h2>
+        <div class="flex items-center gap-2 text-sm">${starsHTML(p.rating, "w-4 h-4")}<span class="text-stone-500">${Number(p.rating)} (${Number(p.reviews)} reviews)</span></div>
         <div class="flex items-baseline gap-3">
-          <span class="text-2xl font-bold text-slate-900">${formatINR(p.price)}</span>
-          ${p.oldPrice ? `<span class="text-sm text-slate-400 line-through">${formatINR(p.oldPrice)}</span><span class="text-sm font-semibold text-emerald-600">-${Number(p.discount)}%</span>` : ""}
+          <span class="text-2xl font-semibold text-stone-900">${formatINR(p.price)}</span>
+          ${p.oldPrice ? `<span class="text-sm text-stone-400 line-through">${formatINR(p.oldPrice)}</span><span class="badge badge-success">-${Number(p.discount)}%</span>` : ""}
         </div>
-        <p class="text-sm text-slate-600 leading-relaxed">Crafted for everyday premium living, ${esc(p.name)} pairs quality materials with a considered finish. Part of the BlueShell ${esc(p.category)} collection.</p>
-        <div class="flex items-center gap-3 mt-2">
-          <span class="text-sm font-medium text-slate-700">Quantity</span>
-          <div class="flex items-center border border-slate-300 rounded-lg overflow-hidden">
-            <button id="qv-dec" class="px-3 py-1.5 hover:bg-slate-100">−</button>
-            <span id="qv-qty" class="px-4 py-1.5 text-sm font-semibold">1</span>
-            <button id="qv-inc" class="px-3 py-1.5 hover:bg-slate-100">+</button>
+        ${p.description ? `<p class="text-sm leading-relaxed text-stone-600">${esc(p.description)}</p>` : ""}
+        <div class="mt-2 flex items-center gap-3">
+          <span class="text-sm font-medium text-stone-700">Quantity</span>
+          <div class="flex items-center rounded-lg border border-stone-300">
+            <button id="qv-dec" type="button" class="btn-icon h-9 w-9" aria-label="Decrease quantity">${icon("minus", "w-4 h-4")}</button>
+            <span id="qv-qty" class="min-w-[2rem] text-center text-sm font-medium" aria-live="polite">1</span>
+            <button id="qv-inc" type="button" class="btn-icon h-9 w-9" aria-label="Increase quantity">${icon("plus", "w-4 h-4")}</button>
           </div>
         </div>
-        <div class="flex gap-3 mt-3">
-          <button id="qv-add-cart" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 rounded-xl transition">Add to Cart</button>
-          <button id="qv-wishlist" class="w-12 h-12 rounded-xl border border-slate-300 flex items-center justify-center ${inWishlist ? "text-blue-600 border-blue-400" : "text-slate-500"}">
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="${inWishlist ? "currentColor" : "none"}" stroke="currentColor" stroke-width="2"><path d="M12 21s-7.5-4.6-10-9.1C.6 8.3 2.4 4.5 6 4c2.1-.3 3.9.8 6 3.1C14.1 4.8 15.9 3.7 18 4c3.6.5 5.4 4.3 4 7.9C19.5 16.4 12 21 12 21z"/></svg>
-          </button>
+        <div class="mt-3 flex gap-3">
+          <button id="qv-add-cart" type="button" class="btn btn-primary btn-lg flex-1">Add to cart</button>
+          <button id="qv-wishlist" type="button" class="btn-icon h-12 w-12 border border-stone-300" aria-label="${inWishlist ? "Remove from wishlist" : "Add to wishlist"}">${icon("heart", inWishlist ? "w-5 h-5 fill-current text-stone-900" : "w-5 h-5")}</button>
         </div>
       </div>
     </div>`;
@@ -724,14 +736,14 @@ function handleSearchInput(value) {
   const q = value.trim().toLowerCase();
   const matches = products.filter((p) => p.name.toLowerCase().includes(q) || p.category.toLowerCase().includes(q)).slice(0, 6);
   if (matches.length === 0) {
-    box.innerHTML = `<div class="px-4 py-3 text-sm text-slate-500">No products found.</div>`;
+    box.innerHTML = `<div class="px-4 py-3 text-sm text-stone-500">No products found</div>`;
   } else {
     box.innerHTML = matches.map((p) => `
-      <button data-search-select="${esc(p.id)}" class="w-full flex items-center gap-3 px-4 py-2.5 hover:bg-blue-50 text-left">
-        <img src="${safeUrl(productImage(p.image))}" class="w-9 h-9 rounded-md object-cover" alt=""/>
+      <button data-search-select="${esc(p.id)}" class="flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-stone-50">
+        <img src="${safeUrl(productImage(p.image))}" class="h-9 w-9 rounded-md object-cover" alt=""/>
         <div>
-          <p class="text-sm font-medium text-slate-900">${esc(p.name)}</p>
-          <p class="text-xs text-slate-400">${esc(p.category)} · ${formatINR(p.price)}</p>
+          <p class="text-sm font-medium text-stone-900">${esc(p.name)}</p>
+          <p class="text-xs text-stone-500">${esc(p.category)} · ${formatINR(p.price)}</p>
         </div>
       </button>`).join("");
   }
@@ -767,22 +779,21 @@ function renderUserChip() {
   const link = document.querySelector('header a[href="account.html"]');
   if (!link) return;
   const u = currentUser();
-  const icon = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21a8 8 0 1 0-16 0"/><circle cx="12" cy="7" r="4"/></svg>`;
+  const userIcon = icon("user");
   if (u) {
-    const badge = u.role === "admin"
-      ? `<span class="text-[10px] font-bold bg-brand-600 text-white px-1.5 py-0.5 rounded-full uppercase tracking-wide">Admin</span>`
-      : "";
-    link.innerHTML = `${icon}<span class="font-semibold">${esc(u.name)}</span>${badge}`;
+    const first = String(u.name ?? "").trim().split(/\s+/)[0] || "Account";
+    const badge = u.role === "admin" ? `<span class="badge badge-accent">Admin</span>` : "";
+    link.innerHTML = `${userIcon}<span class="hidden max-w-[8rem] truncate sm:inline">${esc(first)}</span>${badge}`;
     if (u.role === "admin" && !document.getElementById("nav-admin-link")) {
       const dash = document.createElement("a");
       dash.id = "nav-admin-link";
       dash.href = "admin-dashboard.html";
-      dash.className = "hidden md:flex items-center gap-1.5 px-3 py-2 rounded-lg bg-brand-600 text-white text-sm font-semibold hover:bg-brand-700 transition";
+      dash.className = "btn btn-primary btn-sm hidden md:inline-flex";
       dash.textContent = "Dashboard";
       link.parentElement.insertBefore(dash, link);
     }
   } else {
-    link.innerHTML = `${icon}<span>Guest User</span>`;
+    link.innerHTML = `${userIcon}<span class="hidden sm:inline">Sign in</span>`;
     document.getElementById("nav-admin-link")?.remove();
   }
 }
@@ -840,7 +851,7 @@ function initSharedEvents() {
       if (m) m.classList.toggle("hidden");
       return;
     }
-    if (e.target.closest("#mobile-menu-close")) return closeMobileMenu();
+    if (e.target.closest("#mobile-menu-close") || e.target.closest("#mobile-menu-overlay")) return closeMobileMenu();
 
     // close search on outside click
     if (!e.target.closest("#search-wrap")) {
@@ -854,6 +865,6 @@ function initSharedEvents() {
   });
 
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") closeProductModal();
+    if (e.key === "Escape") { closeProductModal(); closeMobileMenu(); }
   });
 }

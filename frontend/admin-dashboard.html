@@ -234,6 +234,7 @@
   </div>
 </div>
 
+<script src="assets/icons.js"></script>
 <script src="shared.js"></script>
 <script>
 /* =============================================================
@@ -449,7 +450,7 @@ async function loadProducts() {
       <td class="px-5 py-3">
         <div class="flex items-center gap-3">
           <img src="${safeUrl(productImage(p.image))}" class="w-11 h-11 rounded-lg object-cover bg-slate-100" alt=""/>
-          <div class="min-w-0"><p class="font-semibold truncate max-w-[220px]">${esc(p.name)}</p><p class="text-xs text-slate-400">${starString(p.rating)} (${Number(p.reviews)})</p></div>
+          <div class="min-w-0"><p class="font-semibold truncate max-w-[220px]">${esc(p.name)}</p><p class="text-xs text-slate-400">${starsHTML(p.rating)} (${Number(p.reviews)})</p></div>
         </div>
       </td>
       <td class="px-4 py-3 text-slate-600">${esc(p.category)}</td>

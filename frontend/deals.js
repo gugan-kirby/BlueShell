@@ -59,7 +59,7 @@ function renderHeroDeals() {
         <p class="text-[11px] uppercase tracking-wide text-blue-600 font-semibold">${esc(p.category)}</p>
         <h3 class="text-sm font-semibold text-slate-900 leading-snug">${esc(p.name)}</h3>
         <div class="flex items-center gap-1 text-amber-500 text-xs">
-          <span>${starString(p.rating)}</span>
+          <span>${starsHTML(p.rating)}</span>
           <span class="text-slate-400">(${Number(p.reviews)})</span>
         </div>
         <div class="mt-1 flex items-baseline gap-2">
