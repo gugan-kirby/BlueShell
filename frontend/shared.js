@@ -346,7 +346,7 @@ async function loadProductsFromAPI() {
 }
 
 async function syncCartFromAPI() {
-  if (!USE_API) return;
+  if (!USE_API || !isLoggedIn()) return; /* guests keep their local state */
   try {
     const data = await apiGetCart();
     if (data && data.items) {
@@ -392,7 +392,7 @@ function applyWishlistFromAPI(data) {
 }
 
 async function syncWishlistFromAPI() {
-  if (!USE_API) return;
+  if (!USE_API || !isLoggedIn()) return; /* guests keep their local state */
   try {
     const data = await apiGetWishlist();
     if (Array.isArray(data)) applyWishlistFromAPI(data);
