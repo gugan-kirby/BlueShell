@@ -4,18 +4,34 @@ const { adminOnly, authenticate, optionalAuth } = require("../middleware/auth");
 
 const router = express.Router();
 
+/* Groups cannot overlap (no "." inside a label), so matching stays linear */
+const EMAIL_RE = /^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/;
+
 /* POST /api/contact
    Body: { name, email, subject, message } — linked to the user only when signed in */
 router.post("/", optionalAuth, async (req, res) => {
   try {
-    const { name, email, subject, message } = req.body;
-    if ([name, email, subject, message].some((v) => typeof v !== "string" || !v.trim())) {
+    const fields = { name: req.body.name, email: req.body.email, subject: req.body.subject, message: req.body.message };
+    if (Object.values(fields).some((v) => typeof v !== "string" || !v.trim())) {
       return res.status(400).json({ success: false, message: "All fields are required" });
+    }
+    const { name, email, subject, message } = Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, v.trim()]));
+
+    /* Length first, so the regex never runs on oversized input */
+    const tooLong = Object.keys(Contact.LIMITS).filter((k) => fields[k].trim().length > Contact.LIMITS[k]);
+    if (tooLong.length) {
+      return res.status(400).json({ success: false, message: `Too long: ${tooLong.join(", ")}` });
+    }
+    if (!EMAIL_RE.test(email)) {
+      return res.status(400).json({ success: false, message: "A valid email is required" });
     }
 
     const contact = await Contact.create({ name, email, subject, message, user: req.user?._id ?? null });
     res.status(201).json({ success: true, message: "Message sent successfully", data: contact });
   } catch (err) {
+    if (err.name === "ValidationError") {
+      return res.status(400).json({ success: false, message: "Invalid contact message" });
+    }
     res.status(500).json({ success: false, message: err.message });
   }
 });

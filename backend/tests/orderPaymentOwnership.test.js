@@ -336,3 +336,27 @@ describe("payment creation is idempotent", () => {
     expect((await Order.findById(order._id)).paymentStatus).toBe("Success");
   });
 });
+
+describe("contact validation", () => {
+  const send = (body) => request(app).post("/api/contact").send(body);
+  const valid = { name: "A", email: "a@test.com", subject: "Hi", message: "Hello" };
+
+  test("valid message is a 201", async () => expect((await send(valid)).status).toBe(201));
+  test("bad email is a 400", async () => expect((await send({ ...valid, email: "nope" })).status).toBe(400));
+  test("5001-char message is a 400", async () => expect((await send({ ...valid, message: "x".repeat(5001) })).status).toBe(400));
+  test("a pathological email is rejected fast", async () => {
+    const started = Date.now();
+    const res = await send({ ...valid, email: "a@" + ".".repeat(100000) });
+    expect(res.status).toBe(400);
+    expect(Date.now() - started).toBeLessThan(1000);
+  });
+  test("plain and dotted emails are accepted", async () => {
+    expect((await send({ ...valid, email: "a@b.co" })).status).toBe(201);
+    expect((await send({ ...valid, email: "first.last@mail.example.com" })).status).toBe(201);
+  });
+  test("over-long name is a 400", async () => expect((await send({ ...valid, name: "x".repeat(101) })).status).toBe(400));
+  test("non-string fields are a 400", async () => {
+    expect((await send({ ...valid, subject: { $ne: null } })).status).toBe(400);
+    expect((await send({ ...valid, message: 5 })).status).toBe(400);
+  });
+});
