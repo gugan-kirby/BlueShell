@@ -915,7 +915,7 @@ document.body.addEventListener("click", async (e) => {
   if (toggleCat) {
     const c = state.categories.find((x) => x._id === toggleCat.dataset.toggleCategory);
     const r = await apiFetch(`/categories/${c._id}`, { method: "PATCH", body: JSON.stringify({ status: c.status === "Active" ? "Disabled" : "Active" }) });
-    if (r) { toast(r.message); loadCategories(); } else toast(apiErrorMessage("Update failed"), "error");
+    if (r) { toast("Category updated"); loadCategories(); } else toast(apiErrorMessage("Update failed"), "error");
     return;
   }
   const delCat = e.target.closest("[data-del-category]");
@@ -941,7 +941,7 @@ document.body.addEventListener("click", async (e) => {
   if (toggleBan) {
     const b = state.banners.find((x) => x._id === toggleBan.dataset.toggleBanner);
     const r = await apiFetch(`/banners/${b._id}`, { method: "PATCH", body: JSON.stringify({ status: b.status === "Active" ? "Disabled" : "Active" }) });
-    if (r) { toast(r.message); loadBanners(); } else toast(apiErrorMessage("Update failed"), "error");
+    if (r) { toast("Banner updated"); loadBanners(); } else toast(apiErrorMessage("Update failed"), "error");
     return;
   }
   const delBan = e.target.closest("[data-del-banner]");
@@ -957,7 +957,7 @@ document.body.addEventListener("click", async (e) => {
   const verifyPay = e.target.closest("[data-verify-payment]");
   if (verifyPay) {
     const r = await apiFetch(`/payments/${verifyPay.dataset.verifyPayment}/verify`, { method: "PATCH" });
-    if (r) { toast(r.message); loadPayments(); } else toast(apiErrorMessage("Verify failed"), "error");
+    if (r) { toast("Payment verified"); loadPayments(); } else toast(apiErrorMessage("Verify failed"), "error");
     return;
   }
 });
@@ -967,13 +967,13 @@ document.body.addEventListener("change", async (e) => {
   const os = e.target.closest("[data-order-status]");
   if (os) {
     const r = await apiFetch(`/orders/${os.dataset.orderStatus}/status`, { method: "PATCH", body: JSON.stringify({ status: os.value }) });
-    if (r) { toast(r.message); loadOrders(); } else toast(apiErrorMessage("Update failed"), "error");
+    if (r) { toast("Order status updated"); loadOrders(); } else toast(apiErrorMessage("Update failed"), "error");
     return;
   }
   const ps = e.target.closest("[data-payment-status]");
   if (ps) {
     const r = await apiFetch(`/payments/${ps.dataset.paymentStatus}/status`, { method: "PATCH", body: JSON.stringify({ status: ps.value }) });
-    if (r) { toast(r.message); loadPayments(); } else toast(apiErrorMessage("Update failed"), "error");
+    if (r) { toast("Payment status updated"); loadPayments(); } else toast(apiErrorMessage("Update failed"), "error");
   }
 });
 
