@@ -316,6 +316,9 @@ let wishlist = loadJSON(STORAGE.wishlist, []);
 let orders   = loadJSON(STORAGE.orders,   []);
 let appliedCoupon = loadJSON(STORAGE.coupon, null);
 
+/* Sessions from before the token change: user saved but no token. Drop them and their cached orders (addresses). */
+if (!authToken() && loadJSON(USER_KEY, null)) clearSession();
+
 /* ── API product loading ───────────────────────────────── */
 async function loadProductsFromAPI() {
   if (!USE_API) return;
@@ -457,10 +460,10 @@ function productCardHTML(p) {
       <img src="${safeUrl(productImage(p.image))}" alt="${esc(p.name)}" class="w-full h-full object-cover transition duration-500 group-hover:scale-105" />
       ${p.discount ? `<span class="absolute top-3 right-3 bg-blue-600 text-white text-xs font-semibold px-2 py-1 rounded-full">-${Number(p.discount)}%</span>` : ""}
       ${p.badge ? `<span class="absolute top-3 left-3 bg-amber-500 text-white text-[11px] font-semibold px-2 py-1 rounded-full">${esc(p.badge)}</span>` : ""}
-      <button data-toggle-wishlist="${esc(p.id)}" aria-label="Toggle wishlist" class="absolute bottom-3 right-3 w-9 h-9 rounded-full bg-white/90 backdrop-blur flex items-center justify-center shadow hover:scale-110 transition ${inWishlist ? "text-blue-600" : "text-slate-500"}">
+      <button data-toggle-wishlist="${esc(p.id)}" aria-label="Toggle wishlist" class="absolute bottom-3 right-3 z-10 w-9 h-9 rounded-full bg-white/90 backdrop-blur flex items-center justify-center shadow hover:scale-110 transition ${inWishlist ? "text-blue-600" : "text-slate-500"}">
         <svg viewBox="0 0 24 24" width="18" height="18" fill="${inWishlist ? "currentColor" : "none"}" stroke="currentColor" stroke-width="2"><path d="M12 21s-7.5-4.6-10-9.1C.6 8.3 2.4 4.5 6 4c2.1-.3 3.9.8 6 3.1C14.1 4.8 15.9 3.7 18 4c3.6.5 5.4 4.3 4 7.9C19.5 16.4 12 21 12 21z"/></svg>
       </button>
-      <div class="absolute inset-x-3 bottom-3 opacity-0 group-hover:opacity-100 transition translate-y-2 group-hover:translate-y-0">
+      <div class="absolute inset-x-3 bottom-14 pointer-events-none group-hover:pointer-events-auto opacity-0 group-hover:opacity-100 transition translate-y-2 group-hover:translate-y-0">
         <button data-open-quickview="${esc(p.id)}" class="w-full bg-white/95 text-slate-900 text-xs font-semibold py-2 rounded-lg shadow hover:bg-white">Quick View</button>
       </div>
     </div>
