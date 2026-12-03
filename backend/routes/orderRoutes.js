@@ -41,10 +41,10 @@ router.post("/", async (req, res) => {
       quantity: item.quantity,
     }));
 
-    const itemsPrice  = cart.items.reduce((s, i) => s + i.price * i.quantity, 0);
-    const deliveryFee = itemsPrice >= 999 ? 0 : 99;
+    const itemsPrice     = cart.items.reduce((s, i) => s + i.price * i.quantity, 0);
+    const deliveryFee    = itemsPrice >= 999 ? 0 : 99;
     const discountAmount = discountFor(cart.coupon, itemsPrice);
-    const totalPrice  = Math.max(0, itemsPrice - discountAmount) + deliveryFee;
+    const totalPrice     = Math.max(0, itemsPrice - discountAmount) + deliveryFee;
 
     const order = await Order.create({
       user:            userId,

@@ -9,7 +9,7 @@ const isValidCoupon = (code) => Object.hasOwn(COUPONS, normalizeCoupon(code));
 function discountFor(code, subtotal) {
   const rule = COUPONS[normalizeCoupon(code)];
   if (!rule || subtotal <= 0) return 0;
-  return Math.min(subtotal, rule < 1 ? subtotal * rule : rule);
+  return Math.min(subtotal, Math.round(rule < 1 ? subtotal * rule : rule));
 }
 
 module.exports = { COUPONS, normalizeCoupon, isValidCoupon, discountFor };

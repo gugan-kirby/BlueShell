@@ -30,7 +30,7 @@ function computeTotals(cart) {
     items:          cart.items,
     coupon:         cart.coupon,
     subtotal:       Math.round(subtotal),
-    discountAmount: Math.round(discountAmount),
+    discountAmount,
     total:          Math.round(total),
     itemCount:      cart.items.reduce((s, i) => s + i.quantity, 0),
   };
@@ -188,7 +188,7 @@ router.post("/coupon", optionalAuth, fromBody, async (req, res) => {
     res.json({
       success: true,
       message: "Coupon applied",
-      data: { coupon: cart.coupon, discountAmount: Math.round(discountFor(cart.coupon, subtotal)) },
+      data: { coupon: cart.coupon, discountAmount: discountFor(cart.coupon, subtotal) },
     });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });

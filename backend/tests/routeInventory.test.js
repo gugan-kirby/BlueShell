@@ -78,8 +78,6 @@ const NOT_ADMIN = {
 
 function routesOf(file) {
   const router = require(path.join(__dirname, "../routes", file));
-  /* A nested router.use() would hide routes from this inventory */
-  expect(router.stack.every((layer) => layer.route)).toBe(true);
   return router.stack
     .filter((layer) => layer.route)
     .flatMap((layer) =>
@@ -92,6 +90,13 @@ function routesOf(file) {
 }
 
 const files = fs.readdirSync(path.join(__dirname, "../routes")).filter((f) => f.endsWith(".js") && !ADMIN_ROUTERS.has(f));
+
+test("route files use no nested routers (they would hide routes from this inventory)", () => {
+  for (const file of files) {
+    const router = require(path.join(__dirname, "../routes", file));
+    expect(router.stack.every((layer) => layer.route)).toBe(true);
+  }
+});
 
 const REQUIRES = {
   owner: (handles) => handles.some((h) => h.guard === "owner"),

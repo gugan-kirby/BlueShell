@@ -26,6 +26,9 @@ cartSchema.virtual("total").get(function () {
   return Math.max(0, this.subtotal - discountFor(this.coupon, this.subtotal));
 });
 
-cartSchema.set("toJSON", { virtuals: true });
+cartSchema.set("toJSON", {
+  virtuals: true,
+  transform: (_doc, ret) => { delete ret.discountAmount; return ret; },
+});
 
 module.exports = mongoose.model("Cart", cartSchema);
