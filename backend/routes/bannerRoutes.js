@@ -1,7 +1,7 @@
-const express       = require("express");
-const Banner        = require("../models/Banner");
-const { adminOnly } = require("../middleware/auth");
-const { sendError } = require("../utils/http");
+const express                     = require("express");
+const Banner                      = require("../models/Banner");
+const { adminOnly, optionalAuth } = require("../middleware/auth");
+const { sendError }               = require("../utils/http");
 
 const router = express.Router();
 
@@ -33,10 +33,12 @@ router.get("/", async (req, res) => {
 /* ══════════════════════════════════════════════════════════
    GET /api/banners/:id
 ══════════════════════════════════════════════════════════ */
-router.get("/:id", async (req, res) => {
+router.get("/:id", optionalAuth, async (req, res) => {
   try {
     const banner = await Banner.findById(req.params.id);
-    if (!banner) return res.status(404).json({ success: false, message: "Banner not found" });
+    if (!banner || (banner.status !== "Active" && req.user?.role !== "admin")) {
+      return res.status(404).json({ success: false, message: "Banner not found" });
+    }
     res.json({ success: true, message: "Banner loaded", data: banner });
   } catch (err) {
     sendError(res, err);

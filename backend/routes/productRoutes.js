@@ -1,29 +1,42 @@
-const express       = require("express");
-const Product       = require("../models/Product");
-const { adminOnly } = require("../middleware/auth");
-const { sendError } = require("../utils/http");
+const express                     = require("express");
+const Product                     = require("../models/Product");
+const { adminOnly, optionalAuth } = require("../middleware/auth");
+const { sendError }               = require("../utils/http");
 
 const router = express.Router();
+
+const MAX_LIMIT = 100;
+
+/* Integer in [min, max]; anything else (NaN, floats, arrays) falls back to the default */
+function toInt(value, fallback, min, max) {
+  const n = Number(value);
+  return typeof value === "string" && Number.isInteger(n) ? Math.min(max, Math.max(min, n)) : fallback;
+}
 
 /* ══════════════════════════════════════════════════════════
    GET /api/products
    Query: category, search, sort, page, limit, minPrice, maxPrice, rating, brand, status
    Public list with search / filter / sort / pagination.
 ══════════════════════════════════════════════════════════ */
-router.get("/", async (req, res) => {
+router.get("/", optionalAuth, async (req, res) => {
   try {
     const {
       category, search, sort,
-      page = 1, limit = 12,
       minPrice, maxPrice, rating, brand, status,
     } = req.query;
+    if ((status !== undefined && typeof status !== "string") || (search !== undefined && typeof search !== "string")) {
+      return res.status(400).json({ success: false, message: "status and search must be strings" });
+    }
+    const page  = toInt(req.query.page, 1, 1, Number.MAX_SAFE_INTEGER);
+    const limit = toInt(req.query.limit, 12, 1, MAX_LIMIT);
 
-    /* Admin tables may pass status; storefront defaults to Active only */
-    const filter = status ? {} : { status: "Active" };
-    if (status && status !== "All") filter.status = status;
+    /* Only admins may choose a status (admin tables pass "All"); everyone else sees Active only */
+    const isAdmin = req.user?.role === "admin";
+    const filter = isAdmin && status ? {} : { status: "Active" };
+    if (isAdmin && status && status !== "All") filter.status = status;
     if (category && category !== "All") filter.category = category;
     if (brand   && brand   !== "All") filter.brand = brand;
-    if (search) filter.$text = { $search: search };
+    if (search) filter.$text = { $search: search.slice(0, 200) };
     if (minPrice || maxPrice) {
       filter.price = {};
       if (minPrice) filter.price.$gte = Number(minPrice);
@@ -41,20 +54,20 @@ router.get("/", async (req, res) => {
     };
     const sortOption = sortMap[sort] || {};
 
-    const skip  = (Number(page) - 1) * Number(limit);
+    const skip  = (page - 1) * limit;
     const total = await Product.countDocuments(filter);
     const products = await Product.find(filter)
       .sort(sortOption)
       .skip(skip)
-      .limit(Number(limit));
+      .limit(limit);
 
     res.json({
       success: true,
       message: "Products loaded",
       data: {
         products,
-        page:       Number(page),
-        totalPages: Math.ceil(total / Number(limit)) || 1,
+        page:       page,
+        totalPages: Math.ceil(total / limit) || 1,
         total,
       },
     });
@@ -126,10 +139,10 @@ router.get("/deals", async (req, res) => {
 /* ══════════════════════════════════════════════════════════
    GET /api/products/:id
 ══════════════════════════════════════════════════════════ */
-router.get("/:id", async (req, res) => {
+router.get("/:id", optionalAuth, async (req, res) => {
   try {
     const product = await Product.findById(req.params.id);
-    if (!product) return res.status(404).json({ success: false, message: "Product not found" });
+    if (!product || (product.status !== "Active" && req.user?.role !== "admin")) return res.status(404).json({ success: false, message: "Product not found" });
     res.json({ success: true, message: "Product loaded", data: product });
   } catch (err) {
     sendError(res, err);

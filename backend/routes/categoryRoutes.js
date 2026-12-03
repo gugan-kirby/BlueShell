@@ -1,7 +1,7 @@
-const express       = require("express");
-const Category      = require("../models/Category");
-const { adminOnly } = require("../middleware/auth");
-const { sendError } = require("../utils/http");
+const express                     = require("express");
+const Category                    = require("../models/Category");
+const { adminOnly, optionalAuth } = require("../middleware/auth");
+const { sendError }               = require("../utils/http");
 
 const router = express.Router();
 
@@ -32,10 +32,12 @@ router.get("/", async (req, res) => {
 /* ══════════════════════════════════════════════════════════
    GET /api/categories/:id
 ══════════════════════════════════════════════════════════ */
-router.get("/:id", async (req, res) => {
+router.get("/:id", optionalAuth, async (req, res) => {
   try {
     const category = await Category.findById(req.params.id);
-    if (!category) return res.status(404).json({ success: false, message: "Category not found" });
+    if (!category || (category.status !== "Active" && req.user?.role !== "admin")) {
+      return res.status(404).json({ success: false, message: "Category not found" });
+    }
     res.json({ success: true, message: "Category loaded", data: category });
   } catch (err) {
     sendError(res, err);
