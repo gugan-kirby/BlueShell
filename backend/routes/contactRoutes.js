@@ -1,19 +1,19 @@
-const express       = require("express");
-const Contact       = require("../models/Contact");
-const { adminOnly } = require("../middleware/auth");
+const express                                   = require("express");
+const Contact                                   = require("../models/Contact");
+const { adminOnly, authenticate, optionalAuth } = require("../middleware/auth");
 
 const router = express.Router();
 
-/*POST /api/contact
-   Body: { name, email, subject, message, userId? }*/
-router.post("/", async (req, res) => {
+/* POST /api/contact
+   Body: { name, email, subject, message } — linked to the user only when signed in */
+router.post("/", optionalAuth, async (req, res) => {
   try {
-    const { name, email, subject, message, userId } = req.body;
-    if (!name || !email || !subject || !message) {
+    const { name, email, subject, message } = req.body;
+    if ([name, email, subject, message].some((v) => typeof v !== "string" || !v.trim())) {
       return res.status(400).json({ success: false, message: "All fields are required" });
     }
 
-    const contact = await Contact.create({ name, email, subject, message, user: userId || undefined });
+    const contact = await Contact.create({ name, email, subject, message, user: req.user?._id ?? null });
     res.status(201).json({ success: true, message: "Message sent successfully", data: contact });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
@@ -30,13 +30,10 @@ router.get("/all", ...adminOnly, async (req, res) => {
   }
 });
 
-/*  GET /api/contact?userId=... — messages from one user */
-router.get("/", async (req, res) => {
+/* GET /api/contact — the signed-in user's own messages */
+router.get("/", authenticate, async (req, res) => {
   try {
-    if (!req.query.userId) {
-      return res.status(400).json({ success: false, message: "userId query param is required" });
-    }
-    const contacts = await Contact.find({ user: req.query.userId }).sort({ createdAt: -1 });
+    const contacts = await Contact.find({ user: req.user._id }).sort({ createdAt: -1 });
     res.json({ success: true, message: "Messages loaded", data: contacts });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });

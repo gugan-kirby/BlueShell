@@ -1,36 +1,49 @@
-const express         = require("express");
-const Order           = require("../models/Order");
-const Cart            = require("../models/Cart");
-const Product         = require("../models/Product");
-const Payment         = require("../models/Payment");
-const { adminOnly }   = require("../middleware/auth");
-const { discountFor } = require("../utils/pricing");
+const express                           = require("express");
+const Order                             = require("../models/Order");
+const Cart                              = require("../models/Cart");
+const Product                           = require("../models/Product");
+const Payment                           = require("../models/Payment");
+const { adminOnly, authenticate }       = require("../middleware/auth");
+const { canAccess, requireSelfOrAdmin } = require("../middleware/owner");
+const { isObjectId }                    = require("../utils/ids");
+const { discountFor }                   = require("../utils/pricing");
 
 const router = express.Router();
 
+const PAYMENT_METHODS = ["COD", "UPI", "Card", "NetBanking"];
+const ADDRESS_FIELDS  = ["name", "phone", "street", "city", "state", "pincode"];
+
+/* Owner-or-admin lookup; foreign or malformed ids look like missing ones (no id probing) */
+async function findAccessibleOrder(req, buildQuery) {
+  if (!isObjectId(req.params.id)) return null;
+  const order = await buildQuery(req.params.id);
+  if (!order || !canAccess(req.user, order.user?._id ?? order.user)) return null;
+  return order;
+}
+
 /* 
    POST /api/orders — place order from a user's cart
-   Body: { userId, shippingAddress, paymentMethod }
+   Body: { shippingAddress, paymentMethod } — the user comes from the token
  */
-router.post("/", async (req, res) => {
+router.post("/", authenticate, async (req, res) => {
   try {
-    const { userId, shippingAddress, paymentMethod } = req.body;
-    if (!userId || !shippingAddress || !paymentMethod) {
-      return res.status(400).json({ success: false, message: "userId, shippingAddress and paymentMethod are required" });
+    const { shippingAddress, paymentMethod } = req.body;
+    const userId = String(req.user._id);
+    if (!shippingAddress || typeof shippingAddress !== "object" || Array.isArray(shippingAddress)) {
+      return res.status(400).json({ success: false, message: "shippingAddress is required" });
     }
-    if (!/^[0-9a-f]{24}$/i.test(String(userId))) {
-      return res.status(400).json({ success: false, message: "Please sign in with your BlueShell account to place an order", code: "SIGN_IN_REQUIRED" });
+    if (!PAYMENT_METHODS.includes(paymentMethod)) {
+      return res.status(400).json({ success: false, message: `paymentMethod must be one of: ${PAYMENT_METHODS.join(", ")}` });
     }
+    const missing = ADDRESS_FIELDS.filter((f) => typeof shippingAddress[f] !== "string" || !shippingAddress[f].trim());
+    if (missing.length) {
+      return res.status(400).json({ success: false, message: `Shipping address missing: ${missing.join(", ")}` });
+    }
+    const address = Object.fromEntries(ADDRESS_FIELDS.map((f) => [f, shippingAddress[f].trim()]));
 
     const cart = await Cart.findOne({ user: userId }).populate("items.product");
     if (!cart || cart.items.length === 0) {
       return res.status(400).json({ success: false, message: "Cart is empty" });
-    }
-
-    const required = ["name", "phone", "street", "city", "state", "pincode"];
-    const missing = required.filter((f) => !shippingAddress[f]);
-    if (missing.length) {
-      return res.status(400).json({ success: false, message: `Shipping address missing: ${missing.join(", ")}` });
     }
 
     const orderItems = cart.items.map((item) => ({
@@ -49,7 +62,7 @@ router.post("/", async (req, res) => {
     const order = await Order.create({
       user:            userId,
       orderItems,
-      shippingAddress,
+      shippingAddress: address,
       paymentMethod,
       itemsPrice,
       deliveryFee,
@@ -69,7 +82,7 @@ router.post("/", async (req, res) => {
       amount:         totalPrice,
       status:         paymentMethod === "COD" ? "Pending" : "Success",
       transactionId,
-      billingAddress: shippingAddress,
+      billingAddress: address,
       paidAt:         paymentMethod === "COD" ? null : new Date(),
     });
 
@@ -85,7 +98,7 @@ router.post("/", async (req, res) => {
 /* ── Specific paths BEFORE /:id ── */
 
 /* GET /api/orders/user/:userId */
-router.get("/user/:userId", async (req, res) => {
+router.get("/user/:userId", authenticate, requireSelfOrAdmin("userId"), async (req, res) => {
   try {
     const orders = await Order.find({ user: req.params.userId })
       .sort({ createdAt: -1 })
@@ -111,9 +124,9 @@ router.get("/", ...adminOnly, async (req, res) => {
 /* ══════════════════════════════════════════════════════════
    GET /api/orders/:id — single order with customer info
 ══════════════════════════════════════════════════════════ */
-router.get("/:id", async (req, res) => {
+router.get("/:id", authenticate, async (req, res) => {
   try {
-    const order = await Order.findById(req.params.id).populate("user", "name email phone");
+    const order = await findAccessibleOrder(req, (id) => Order.findById(id).populate("user", "name email phone"));
     if (!order) return res.status(404).json({ success: false, message: "Order not found" });
     res.json({ success: true, message: "Order loaded", data: order });
   } catch (err) {
@@ -159,7 +172,7 @@ router.patch("/:id/status", ...adminOnly, updateStatus);
 ══════════════════════════════════════════════════════════ */
 const cancelOrder = async (req, res) => {
   try {
-    const order = await Order.findById(req.params.id);
+    const order = await findAccessibleOrder(req, (id) => Order.findById(id));
     if (!order) return res.status(404).json({ success: false, message: "Order not found" });
     if (["Delivered", "Cancelled"].includes(order.status)) {
       return res.status(400).json({ success: false, message: `Cannot cancel an order that is already ${order.status}` });
@@ -174,8 +187,8 @@ const cancelOrder = async (req, res) => {
     res.status(500).json({ success: false, message: err.message });
   }
 };
-router.put("/:id/cancel", cancelOrder);
-router.patch("/:id/cancel", cancelOrder);
+router.put("/:id/cancel", authenticate, cancelOrder);
+router.patch("/:id/cancel", authenticate, cancelOrder);
 
 /* ══════════════════════════════════════════════════════════
    DELETE /api/orders/:id — delete order permanently (admin)

@@ -1,3 +1,5 @@
+const { isObjectId } = require("../utils/ids");
+
 /* ── Cart/wishlist owner ── */
 
 /* Guest ids are generated in the browser: "guest_" + base36 time + random */
@@ -44,6 +46,7 @@ function canAccess(user, ownerId) {
 
 function requireSelfOrAdmin(param) {
   const guard = (req, res, next) => {
+    if (!isObjectId(req.params[param])) return res.status(404).json({ success: false, message: "Not found" });
     if (canAccess(req.user, req.params[param])) return next();
     res.status(403).json({ success: false, message: OWNER_ERRORS[403] });
   };

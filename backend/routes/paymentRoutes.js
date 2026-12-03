@@ -1,7 +1,10 @@
-const express       = require("express");
-const Payment       = require("../models/Payment");
-const Order         = require("../models/Order");
-const { adminOnly } = require("../middleware/auth");
+const express                           = require("express");
+const Payment                           = require("../models/Payment");
+const Order                             = require("../models/Order");
+const { adminOnly, authenticate }       = require("../middleware/auth");
+const { canAccess, requireSelfOrAdmin } = require("../middleware/owner");
+const { isObjectId }                    = require("../utils/ids");
+
 const router = express.Router();
 
 /* ══════════════════════════════════════════════════════════
@@ -22,7 +25,7 @@ router.get("/all", ...adminOnly, async (req, res) => {
 /* ══════════════════════════════════════════════════════════
    GET /api/payments/user/:userId — one user's payments
 ══════════════════════════════════════════════════════════ */
-router.get("/user/:userId", async (req, res) => {
+router.get("/user/:userId", authenticate, requireSelfOrAdmin("userId"), async (req, res) => {
   try {
     const payments = await Payment.find({ user: req.params.userId })
       .populate("order", "orderItems totalPrice status")
@@ -38,15 +41,19 @@ router.get("/user/:userId", async (req, res) => {
    Body: { orderId, paymentMethod, paymentDetails? }
    Simulated gateway: COD → Pending, others → Success.
 ══════════════════════════════════════════════════════════ */
-router.post("/", async (req, res) => {
+router.post("/", authenticate, async (req, res) => {
   try {
     const { orderId, paymentMethod, paymentDetails } = req.body;
     if (!orderId || !paymentMethod) {
       return res.status(400).json({ success: false, message: "orderId and paymentMethod are required" });
     }
 
+    if (!isObjectId(orderId)) return res.status(404).json({ success: false, message: "Order not found" });
+
     const order = await Order.findById(orderId);
-    if (!order) return res.status(404).json({ success: false, message: "Order not found" });
+    if (!order || !canAccess(req.user, order.user)) {
+      return res.status(404).json({ success: false, message: "Order not found" });
+    }
 
     const transactionId = "TXN" + Date.now() + Math.floor(Math.random() * 1000);
     let status = "Success";
@@ -106,12 +113,15 @@ router.patch("/:id/verify", ...adminOnly, async (req, res) => {
 /* ══════════════════════════════════════════════════════════
    GET /api/payments/:id — single payment
 ══════════════════════════════════════════════════════════ */
-router.get("/:id", async (req, res) => {
+router.get("/:id", authenticate, async (req, res) => {
   try {
+    if (!isObjectId(req.params.id)) return res.status(404).json({ success: false, message: "Payment not found" });
     const payment = await Payment.findById(req.params.id)
       .populate("order")
       .populate("user", "name email");
-    if (!payment) return res.status(404).json({ success: false, message: "Payment not found" });
+    if (!payment || !canAccess(req.user, payment.user?._id ?? payment.user)) {
+      return res.status(404).json({ success: false, message: "Payment not found" });
+    }
     res.json({ success: true, message: "Payment loaded", data: payment });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });

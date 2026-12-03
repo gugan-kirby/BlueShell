@@ -7,8 +7,7 @@ const { authenticate, requireAdmin } = require("../middleware/auth");
 const ADMIN_ROUTERS = new Set(["customerRoutes.js", "adminRoutes.js"]);
 
 /* Every non-admin route, with the reason it may be reached without admin.
-   "public" / "todo:task7": no requirement. "self": needs authenticate.
-   "owner": needs an ownerFrom/requireSelfOrAdmin guard in the route stack. */
+   "public": no requirement. "self": needs authenticate. "owner": needs an owner-tagged guard. */
 const NOT_ADMIN = {
   /* ── Auth: public entry points, authenticated self profile ── */
   "authRoutes.js POST /register": "public",
@@ -39,19 +38,23 @@ const NOT_ADMIN = {
 
   /* ── Contact: submissions and per-user lookup ── */
   "contactRoutes.js POST /": "public",
-  "contactRoutes.js GET /": "todo:task7",
+  "contactRoutes.js GET /": "self",
 
   /* ── Orders: per-user ── */
-  "orderRoutes.js POST /": "todo:task7",
-  "orderRoutes.js GET /user/:userId": "todo:task7",
-  "orderRoutes.js GET /:id": "todo:task7",
-  "orderRoutes.js PUT /:id/cancel": "todo:task7",
-  "orderRoutes.js PATCH /:id/cancel": "todo:task7",
+  /* Ownership for these is checked inside the handler (findAccessibleOrder / canAccess)
+     and covered by orderPaymentOwnership.test.js */
+  "orderRoutes.js POST /": "self",
+  "orderRoutes.js GET /user/:userId": "owner",
+  "orderRoutes.js GET /:id": "self",
+  "orderRoutes.js PUT /:id/cancel": "self",
+  "orderRoutes.js PATCH /:id/cancel": "self",
 
   /* ── Payments: per-user ── */
-  "paymentRoutes.js GET /user/:userId": "todo:task7",
-  "paymentRoutes.js POST /": "todo:task7",
-  "paymentRoutes.js GET /:id": "todo:task7",
+  "paymentRoutes.js GET /user/:userId": "owner",
+  /* Ownership for these is checked inside the handler (findAccessibleOrder / canAccess)
+     and covered by orderPaymentOwnership.test.js */
+  "paymentRoutes.js POST /": "self",
+  "paymentRoutes.js GET /:id": "self",
 
   /* ── Products: storefront reads ── */
   "productRoutes.js GET /": "public",
@@ -112,6 +115,11 @@ test.each(files.flatMap(routesOf).map((r) => [r.key, r.guarded, r.handles]))(
     if (check) expect(check(handles)).toBe(true);
   }
 );
+
+test("every allowlist label is a known one", () => {
+  const known = new Set(["public", ...Object.keys(REQUIRES)]);
+  expect(Object.values(NOT_ADMIN).filter((label) => !known.has(label))).toEqual([]);
+});
 
 test("allowlist has no stale entries", () => {
   const live = new Set(files.flatMap(routesOf).map((r) => r.key));
