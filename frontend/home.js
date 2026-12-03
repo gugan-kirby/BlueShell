@@ -41,8 +41,8 @@ async function renderBannerSlider() {
 
   section.classList.remove("hidden");
   wrap.innerHTML = banners.map((b, i) => `
-    <a href="${b.buttonUrl || "shop.html"}" class="banner-slide absolute inset-0 block transition-opacity duration-700 ${i === 0 ? "opacity-100" : "opacity-0"}">
-      <img src="${b.image}" alt="${esc(b.title)}" class="absolute inset-0 w-full h-full object-cover"/>
+    <a href="${safeUrl(b.buttonUrl || "shop.html", "shop.html")}" class="banner-slide absolute inset-0 block transition-opacity duration-700 ${i === 0 ? "opacity-100" : "opacity-0"}">
+      <img src="${safeUrl(b.image)}" alt="${esc(b.title)}" class="absolute inset-0 w-full h-full object-cover"/>
       <div class="absolute inset-0 bg-gradient-to-r from-slate-900/85 via-slate-900/50 to-transparent"></div>
       <div class="relative z-10 h-full flex flex-col justify-center px-8 sm:px-14 max-w-2xl">
         ${b.subtitle ? `<p class="text-xs font-bold text-brand-300 uppercase tracking-widest mb-2">${esc(b.subtitle)}</p>` : ""}
@@ -77,11 +77,11 @@ function renderCategories() {
     return `
     <a href="categories.html?cat=${encodeURIComponent(c.name)}" class="group relative rounded-2xl overflow-hidden border border-slate-200 bg-white shadow-sm hover:shadow-xl transition duration-300 text-left">
       <div class="aspect-[4/3] overflow-hidden">
-        <img src="${productImage(c.name)}" class="w-full h-full object-cover transition duration-300 group-hover:scale-105 group-hover:-translate-y-1" alt="${c.name}"/>
+        <img src="${safeUrl(productImage(c.name))}" class="w-full h-full object-cover transition duration-300 group-hover:scale-105 group-hover:-translate-y-1" alt="${esc(c.name)}"/>
       </div>
       <div class="p-3 flex items-center justify-between">
         <div>
-          <p class="font-semibold text-sm text-slate-900">${c.name}</p>
+          <p class="font-semibold text-sm text-slate-900">${esc(c.name)}</p>
           <p class="text-xs text-slate-500">${count} products</p>
         </div>
         <span class="text-blue-600 group-hover:translate-x-1 transition">→</span>

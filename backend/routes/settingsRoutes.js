@@ -1,5 +1,7 @@
-const express  = require("express");
-const Settings = require("../models/Settings");
+const express       = require("express");
+const Settings      = require("../models/Settings");
+const { adminOnly } = require("../middleware/auth");
+const { sendError } = require("../utils/http");
 
 const router = express.Router();
 
@@ -26,7 +28,7 @@ router.get("/", async (req, res) => {
     }
     res.json({ success: true, message: "Settings loaded", data: doc.value });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    sendError(res, err);
   }
 });
 
@@ -34,7 +36,7 @@ router.get("/", async (req, res) => {
    PUT /api/settings — update store settings
    Body: { ...settings fields }
 ══════════════════════════════════════════════════════════ */
-router.put("/", async (req, res) => {
+router.put("/", ...adminOnly, async (req, res) => {
   try {
     let doc = await Settings.findOne({ key: "store" });
     if (!doc) doc = new Settings({ key: "store", value: {} });
@@ -42,7 +44,7 @@ router.put("/", async (req, res) => {
     await doc.save();
     res.json({ success: true, message: "Settings updated successfully", data: doc.value });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    sendError(res, err);
   }
 });
 

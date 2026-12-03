@@ -58,20 +58,20 @@ function renderCart() {
       if (!p) return "";
       return `
       <div class="flex gap-4 bg-white rounded-2xl border border-slate-200 p-4">
-        <img src="${productImage(p.image)}" class="w-24 h-24 rounded-xl object-cover" alt="${p.name}"/>
+        <img src="${safeUrl(productImage(p.image))}" class="w-24 h-24 rounded-xl object-cover" alt="${esc(p.name)}"/>
         <div class="flex-1 flex flex-col justify-between">
           <div>
-            <p class="text-xs text-blue-600 font-semibold uppercase">${p.category}</p>
-            <p class="font-semibold text-slate-900 text-sm">${p.name}</p>
+            <p class="text-xs text-blue-600 font-semibold uppercase">${esc(p.category)}</p>
+            <p class="font-semibold text-slate-900 text-sm">${esc(p.name)}</p>
             <p class="text-sm text-slate-500">${formatINR(p.price)} each</p>
           </div>
           <div class="flex items-center justify-between mt-2">
             <div class="flex items-center border border-slate-300 rounded-lg overflow-hidden">
-              <button data-decrease="${p.id}" class="px-3 py-1 hover:bg-slate-100">−</button>
-              <span class="px-4 py-1 text-sm font-semibold">${c.qty}</span>
-              <button data-increase="${p.id}" class="px-3 py-1 hover:bg-slate-100">+</button>
+              <button data-decrease="${esc(p.id)}" class="px-3 py-1 hover:bg-slate-100">−</button>
+              <span class="px-4 py-1 text-sm font-semibold">${Number(c.qty)}</span>
+              <button data-increase="${esc(p.id)}" class="px-3 py-1 hover:bg-slate-100">+</button>
             </div>
-            <button data-remove-cart="${p.id}" class="text-xs font-semibold text-red-500 hover:underline">Remove</button>
+            <button data-remove-cart="${esc(p.id)}" class="text-xs font-semibold text-red-500 hover:underline">Remove</button>
           </div>
         </div>
         <div class="text-right font-bold text-slate-900">${formatINR(p.price * c.qty)}</div>
@@ -85,7 +85,7 @@ function renderCartSummary() {
   const { subtotal, discount, shipping, cod, total } = calculateTotal();
   const html = `
     <div class="flex justify-between text-sm text-slate-600"><span>Subtotal</span><span>${formatINR(subtotal)}</span></div>
-    ${discount > 0 ? `<div class="flex justify-between text-sm text-emerald-600"><span>Discount ${appliedCoupon ? "(" + appliedCoupon + ")" : ""}</span><span>-${formatINR(discount)}</span></div>` : ""}
+    ${discount > 0 ? `<div class="flex justify-between text-sm text-emerald-600"><span>Discount ${appliedCoupon ? "(" + esc(appliedCoupon) + ")" : ""}</span><span>-${formatINR(discount)}</span></div>` : ""}
     <div class="flex justify-between text-sm text-slate-600"><span>Shipping</span><span>${shipping === 0 ? "FREE" : formatINR(shipping)}</span></div>
     ${cod > 0 ? `<div class="flex justify-between text-sm text-slate-600"><span>COD Fee</span><span>${formatINR(cod)}</span></div>` : ""}
     <div class="border-t border-slate-200 pt-3 flex justify-between font-bold text-slate-900 text-base"><span>Total</span><span>${formatINR(total)}</span></div>`;
@@ -111,7 +111,7 @@ async function applyCoupon() {
       toast("Coupon applied");
       return;
     }
-    if (msgEl) msgEl.innerHTML = alertHTML("Failed to apply coupon.", "error");
+    if (msgEl) msgEl.innerHTML = alertHTML(apiErrorMessage("Failed to apply coupon."), "error");
     return;
   }
 
@@ -161,26 +161,26 @@ function renderOrders() {
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
         <div>
           <p class="text-xs text-slate-400 font-medium">Order ID</p>
-          <p class="font-bold text-slate-900">#${o.orderId}</p>
+          <p class="font-bold text-slate-900">#${esc(o.orderId)}</p>
         </div>
         <div class="text-sm">
           <p class="text-slate-400">${new Date(o.createdAt).toLocaleDateString("en-IN", { day: "2-digit", month: "long", year: "numeric" })}</p>
         </div>
         <span class="inline-block px-3 py-1 rounded-full text-xs font-semibold ${
           o.orderStatus === "CONFIRMED" ? "bg-emerald-100 text-emerald-700" : "bg-red-100 text-red-600"
-        }">${o.orderStatus}</span>
+        }">${esc(o.orderStatus)}</span>
         <p class="font-bold text-slate-900">${formatINR(o.totalAmount)}</p>
       </div>
       <div class="flex flex-wrap gap-2">
         ${o.products.map((p) => `
           <div class="flex items-center gap-2 text-xs text-slate-600 bg-slate-50 rounded-lg px-3 py-1.5">
-            <span>${p.name}</span><span class="text-slate-400">×${p.qty}</span>
+            <span>${esc(p.name)}</span><span class="text-slate-400">×${Number(p.qty)}</span>
           </div>`).join("")}
       </div>
       ${o.orderStatus === "CONFIRMED" ? `
       <div class="mt-4 flex gap-3">
-        <button data-view-tracking="${o.orderId}" class="text-xs font-semibold text-brand-600 hover:underline">Track Order</button>
-        <button data-view-invoice="${o.orderId}" class="text-xs font-semibold text-slate-600 hover:underline">View Invoice</button>
+        <button data-view-tracking="${esc(o.orderId)}" class="text-xs font-semibold text-brand-600 hover:underline">Track Order</button>
+        <button data-view-invoice="${esc(o.orderId)}" class="text-xs font-semibold text-slate-600 hover:underline">View Invoice</button>
       </div>` : ""}
     </div>`).join("");
 }
@@ -196,7 +196,7 @@ function renderCheckoutSummary() {
     const p = findProduct(c.id);
     if (!p) return "";
     return `<div class="flex justify-between text-sm py-1.5 border-b border-slate-100 last:border-0">
-      <span class="text-slate-600">${p.name} <span class="text-slate-400">×${c.qty}</span></span>
+      <span class="text-slate-600">${esc(p.name)} <span class="text-slate-400">×${Number(c.qty)}</span></span>
       <span class="font-medium text-slate-900">${formatINR(p.price * c.qty)}</span>
     </div>`;
   }).join("");
@@ -227,8 +227,19 @@ function validateCheckout() {
   if (emailEl?.value && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailEl.value)) {
     emailEl.classList.add("border-red-400"); valid = false;
   }
-  if (!valid) toast("Please fill in all required fields.", "error");
-  return valid;
+  if (!valid) { toast("Please fill in all required fields.", "error"); return false; }
+
+  /* Mirrors the server's checkout rules (country is client-only: it is never sent to the server) */
+  const bad = (id, message) => {
+    document.getElementById("ck-" + id)?.classList.add("border-red-400");
+    toast(message, "error");
+    return false;
+  };
+  const tooLong = ["fullname", "address", "city", "state", "country"].find((f) => (document.getElementById("ck-" + f)?.value.trim().length || 0) > 200);
+  if (tooLong) return bad(tooLong, "Address fields must be at most 200 characters");
+  if (!/^\d{6}$/.test(document.getElementById("ck-pincode")?.value.trim() ?? "")) return bad("pincode", "Pincode must be 6 digits");
+  if (!/^[0-9+\-\s]{7,15}$/.test(document.getElementById("ck-phone")?.value.trim() ?? "")) return bad("phone", "Please enter a valid phone number");
+  return true;
 }
 
 function selectPaymentMethod(method) {
@@ -276,9 +287,6 @@ function validatePaymentMethod() {
   if (selectedPaymentMethod === "netbanking" && !document.querySelector("[data-bank-option].border-blue-600")) {
     toast("Please select a bank.", "error"); return false;
   }
-  if (selectedPaymentMethod === "wallet" && !document.querySelector("[data-wallet-option].border-blue-600")) {
-    toast("Please select a wallet.", "error"); return false;
-  }
   return true;
 }
 
@@ -288,18 +296,18 @@ async function processPayment() {
   const modal = document.getElementById("processing-modal");
   if (modal) modal.classList.remove("hidden");
 
-  const paymentMethodMap = { cod: "COD", upi: "UPI", card: "Card", netbanking: "NetBanking", wallet: "Wallet" };
+  const paymentMethodMap = { cod: "COD", upi: "UPI", card: "Card", netbanking: "NetBanking" };
   const apiPaymentMethod = paymentMethodMap[selectedPaymentMethod] || selectedPaymentMethod;
 
   if (isLoggedIn()) {
     try {
       const shippingAddress = {
-        name:    document.getElementById("ck-fullname")?.value,
-        phone:   document.getElementById("ck-phone")?.value,
-        street:  document.getElementById("ck-address")?.value,
-        city:    document.getElementById("ck-city")?.value,
-        state:   document.getElementById("ck-state")?.value,
-        pincode: document.getElementById("ck-pincode")?.value,
+        name:    document.getElementById("ck-fullname")?.value.trim(),
+        phone:   document.getElementById("ck-phone")?.value.trim(),
+        street:  document.getElementById("ck-address")?.value.trim(),
+        city:    document.getElementById("ck-city")?.value.trim(),
+        state:   document.getElementById("ck-state")?.value.trim(),
+        pincode: document.getElementById("ck-pincode")?.value.trim(),
       };
 
       console.log("[Payment] Creating order...", { shippingAddress, paymentMethod: apiPaymentMethod });
@@ -307,7 +315,7 @@ async function processPayment() {
       console.log("[Payment] Order created:", orderResult);
 
       if (!orderResult || orderResult.message) {
-        const errMsg = orderResult?.message || "Order creation failed";
+        const errMsg = orderResult?.message || apiErrorMessage("Order creation failed");
         console.error("[Payment] Order failed:", errMsg);
         if (modal) modal.classList.add("hidden");
         toast("Order failed: " + errMsg, "error");
@@ -318,7 +326,6 @@ async function processPayment() {
       if (selectedPaymentMethod === "upi") paymentDetails.upiId = document.getElementById("upi-id")?.value;
       if (selectedPaymentMethod === "card") paymentDetails.cardLast4 = (document.getElementById("card-number")?.value || "").replace(/\s/g, "").slice(-4);
       if (selectedPaymentMethod === "netbanking") paymentDetails.bankName = document.querySelector("[data-bank-option].border-blue-600")?.textContent;
-      if (selectedPaymentMethod === "wallet") paymentDetails.walletName = document.querySelector("[data-wallet-option].border-blue-600")?.textContent;
 
       console.log("[Payment] Saving payment...", { orderId: orderResult._id, method: apiPaymentMethod, details: paymentDetails });
       const paymentResult = await apiCreatePayment(orderResult._id, apiPaymentMethod, paymentDetails);
@@ -419,7 +426,7 @@ function renderTracking(orderId) {
   wrap.innerHTML = `
     <div class="bg-white rounded-2xl border border-slate-200 p-6 mb-6">
       <p class="text-sm text-slate-500">Order ID</p>
-      <p class="text-lg font-bold text-slate-900">#${order.orderId}</p>
+      <p class="text-lg font-bold text-slate-900">#${esc(order.orderId)}</p>
     </div>
     <div class="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 overflow-x-auto">
       <div class="flex items-center justify-between relative min-w-[560px]">
@@ -450,22 +457,22 @@ function renderInvoice(orderId) {
       </div>
       <div class="text-right">
         <p class="text-sm font-semibold text-slate-900">Invoice</p>
-        <p class="text-xs text-slate-500">Order #${order.orderId}</p>
+        <p class="text-xs text-slate-500">Order #${esc(order.orderId)}</p>
         <p class="text-xs text-slate-500">${new Date(order.createdAt).toLocaleDateString("en-IN", { day: "2-digit", month: "long", year: "numeric" })}</p>
       </div>
     </div>
     <div class="grid grid-cols-2 gap-6 mb-8 text-sm">
       <div>
         <p class="text-xs uppercase text-slate-400 font-semibold mb-1">Billed To</p>
-        <p class="font-medium text-slate-900">${order.customer.name}</p>
-        <p class="text-slate-500">${order.customer.address}, ${order.customer.city}</p>
-        <p class="text-slate-500">${order.customer.state}, ${order.customer.country} - ${order.customer.pincode}</p>
-        <p class="text-slate-500">${order.customer.email} · ${order.customer.phone}</p>
+        <p class="font-medium text-slate-900">${esc(order.customer.name)}</p>
+        <p class="text-slate-500">${esc(order.customer.address)}, ${esc(order.customer.city)}</p>
+        <p class="text-slate-500">${esc(order.customer.state)}, ${esc(order.customer.country)} - ${esc(order.customer.pincode)}</p>
+        <p class="text-slate-500">${esc(order.customer.email)} · ${esc(order.customer.phone)}</p>
       </div>
       <div class="text-right">
         <p class="text-xs uppercase text-slate-400 font-semibold mb-1">Payment</p>
-        <p class="font-medium text-slate-900 capitalize">${order.paymentMethod}</p>
-        <p class="text-emerald-600 font-medium">${order.paymentStatus}</p>
+        <p class="font-medium text-slate-900 capitalize">${esc(order.paymentMethod)}</p>
+        <p class="text-emerald-600 font-medium">${esc(order.paymentStatus)}</p>
       </div>
     </div>
     <table class="w-full text-sm mb-6">
@@ -474,8 +481,8 @@ function renderInvoice(orderId) {
       </tr></thead>
       <tbody>
         ${order.products.map((p) => `<tr class="border-b border-slate-100">
-          <td class="py-2 text-slate-800">${p.name}</td>
-          <td class="py-2 text-center text-slate-600">${p.qty}</td>
+          <td class="py-2 text-slate-800">${esc(p.name)}</td>
+          <td class="py-2 text-center text-slate-600">${Number(p.qty)}</td>
           <td class="py-2 text-right text-slate-600">${formatINR(p.price)}</td>
           <td class="py-2 text-right font-medium text-slate-900">${formatINR(p.price * p.qty)}</td>
         </tr>`).join("")}
@@ -525,10 +532,10 @@ async function handleLogin(e) {
   btn.disabled = false;
   btn.textContent = "Sign In";
 
-  if (!data) { msgEl.innerHTML = alertHTML("Login failed. Please try again.", "error"); return; }
+  if (!data) { msgEl.innerHTML = alertHTML(apiErrorMessage("Login failed. Please try again."), "error"); return; }
   if (!data.user) { msgEl.innerHTML = alertHTML(data.message || "Invalid email or password", "error"); return; }
 
-  /* No token — the validated user object is stored locally only */
+  /* Session token + user saved by apiLogin() */
   toast("Signed in successfully!");
   renderUserChip();
   await syncCartFromAPI();
@@ -562,10 +569,10 @@ async function handleRegister(e) {
   btn.disabled = false;
   btn.textContent = "Create Account";
 
-  if (!data) { msgEl.innerHTML = alertHTML("Registration failed. Please try again.", "error"); return; }
+  if (!data) { msgEl.innerHTML = alertHTML(apiErrorMessage("Registration failed. Please try again."), "error"); return; }
   if (!data.user) { msgEl.innerHTML = alertHTML(data.message || "Registration failed", "error"); return; }
 
-  /* User object stored locally — no token involved */
+  /* Session token + user saved by apiRegister() */
   toast("Account created! Welcome to BlueShell.");
   renderUserChip();
   updateSidebarAuth();
@@ -573,15 +580,14 @@ async function handleRegister(e) {
   showTab("cart");
 }
 
+/* Called by apiFetch when the server rejects the stored token */
+function onSessionExpired() {
+  toast("Your session has expired. Please sign in again.", "error");
+  showTab("login");
+}
+
 function handleLogout() {
-  apiLogout();
-  cart = []; wishlist = []; orders = []; appliedCoupon = null;
-  saveJSON(STORAGE.cart, cart);
-  saveJSON(STORAGE.wishlist, wishlist);
-  saveJSON(STORAGE.orders, orders);
-  saveJSON(STORAGE.coupon, null);
-  updateCartCount();
-  updateWishlistCount();
+  apiLogout(); /* clears the session and the user's cart, wishlist, orders and coupon */
   renderUserChip();
   updateSidebarAuth();
   toast("Logged out", "info");
@@ -623,7 +629,7 @@ async function saveProfile() {
     msgEl.innerHTML = alertHTML("Profile updated!", "success");
     loadProfile();
   } else {
-    msgEl.innerHTML = alertHTML("Failed to update profile.", "error");
+    msgEl.innerHTML = alertHTML(apiErrorMessage("Failed to update profile."), "error");
   }
 }
 
@@ -693,13 +699,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (bankOpt) {
       document.querySelectorAll("[data-bank-option]").forEach((b) => b.classList.remove("border-blue-600", "bg-blue-50"));
       bankOpt.classList.add("border-blue-600", "bg-blue-50"); return;
-    }
-
-    // wallet option
-    const walletOpt = e.target.closest("[data-wallet-option]");
-    if (walletOpt) {
-      document.querySelectorAll("[data-wallet-option]").forEach((b) => b.classList.remove("border-blue-600", "bg-blue-50"));
-      walletOpt.classList.add("border-blue-600", "bg-blue-50"); return;
     }
 
     // verify UPI
