@@ -14,27 +14,43 @@ function readURLParams() {
 }
 
 /* ---------------------------------------------------------
+   HELPERS
+--------------------------------------------------------- */
+function categoriesWithProducts() {
+  return categoryMeta.filter((c) => products.some((p) => p.category === c.name));
+}
+
+/* ---------------------------------------------------------
+   RENDER: CATEGORY PILLS
+--------------------------------------------------------- */
+function renderCategoryPills() {
+  const wrap = document.getElementById("cat-pills");
+  if (!wrap) return;
+  const pill = (label, value) => {
+    const active = (value || null) === activeCat;
+    return `<button type="button" data-cat-pill="${esc(value)}" aria-pressed="${active}" class="shrink-0 rounded-full border px-4 py-1.5 text-sm font-medium transition-colors ${
+      active ? "border-stone-900 bg-stone-900 text-white" : "border-stone-200 bg-white text-stone-700 hover:border-stone-300"
+    }">${esc(label)}</button>`;
+  };
+  wrap.innerHTML = pill("All", "") + categoriesWithProducts().map((c) => pill(c.name, c.name)).join("");
+}
+
+/* ---------------------------------------------------------
    RENDER: ALL CATEGORIES OVERVIEW
 --------------------------------------------------------- */
 function renderCategoryOverview() {
   const wrap = document.getElementById("categories-overview");
   if (!wrap) return;
-  wrap.innerHTML = categoryMeta
+  wrap.innerHTML = categoriesWithProducts()
     .map((c) => {
       const count = products.filter((p) => p.category === c.name).length;
       return `
-      <a href="categories.html?cat=${encodeURIComponent(c.name)}"
-         class="group relative rounded-2xl overflow-hidden border border-slate-200 bg-white shadow-sm hover:shadow-xl transition duration-300">
-        <div class="aspect-[4/3] overflow-hidden">
-          <img src="${safeUrl(productImage(c.name))}" class="w-full h-full object-cover transition duration-300 group-hover:scale-105 group-hover:-translate-y-1" alt="${esc(c.name)}"/>
+      <a href="categories.html?cat=${encodeURIComponent(c.name)}" data-cat-link="${esc(c.name)}" class="group block">
+        <div class="aspect-square overflow-hidden rounded-xl bg-stone-100">
+          <img src="${safeUrl(productImage(c.name))}" loading="lazy" class="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]" alt=""/>
         </div>
-        <div class="p-4 flex items-center justify-between">
-          <div>
-            <p class="font-semibold text-base text-slate-900">${esc(c.name)}</p>
-            <p class="text-xs text-slate-500 mt-0.5">${count} products</p>
-          </div>
-          <span class="text-blue-600 group-hover:translate-x-1 transition text-lg">→</span>
-        </div>
+        <p class="mt-3 text-sm font-medium text-stone-900">${esc(c.name)}</p>
+        <p class="text-sm text-stone-500">${count} ${count === 1 ? "product" : "products"}</p>
       </a>`;
     })
     .join("");
@@ -51,29 +67,32 @@ function renderCategoryProducts() {
   const overview = document.getElementById("cat-overview-section");
   if (!section || !overview) return;
 
+  const heading = document.getElementById("cat-heading");
+  const desc    = document.getElementById("cat-description");
+  const bcName  = document.getElementById("cat-breadcrumb-name");
+  const bcSep   = document.getElementById("cat-breadcrumb-sep");
+
+  renderCategoryPills();
+
   if (!activeCat) {
     section.classList.add("hidden");
     overview.classList.remove("hidden");
+    if (heading) heading.textContent = "All categories";
+    if (desc) desc.textContent = "Browse our full range of collections.";
+    if (bcName) bcName.textContent = "";
+    if (bcSep) bcSep.classList.add("hidden");
+    document.title = "Categories \u2014 BlueShell";
     return;
   }
 
   overview.classList.add("hidden");
   section.classList.remove("hidden");
 
-  // Heading
-  const heading = document.getElementById("cat-products-heading");
   if (heading) heading.textContent = activeCat;
-
-  // Breadcrumb
-  const bc = document.getElementById("cat-breadcrumb-name");
-  if (bc) bc.textContent = activeCat;
-
-  // Banner image
-  const banner = document.getElementById("cat-banner-img");
-  if (banner) {
-    banner.src = productImage(activeCat);
-    banner.alt = activeCat;
-  }
+  if (desc) desc.textContent = `Everything in ${activeCat}.`;
+  if (bcName) bcName.textContent = activeCat;
+  if (bcSep) bcSep.classList.remove("hidden");
+  document.title = `${activeCat} \u2014 BlueShell`;
 
   const list = products.filter((p) => p.category === activeCat);
   const totalPages = Math.max(1, Math.ceil(list.length / CAT_PER_PAGE));
@@ -96,11 +115,19 @@ function renderCategoryProducts() {
   if (totalPages <= 1) { pag.innerHTML = ""; return; }
   let html = "";
   for (let i = 1; i <= totalPages; i++) {
-    html += `<button data-cat-page="${i}" class="w-9 h-9 rounded-lg text-sm font-semibold ${
-      catPage === i ? "bg-blue-600 text-white" : "bg-white border border-slate-200 text-slate-600 hover:border-blue-400"
+    html += `<button type="button" data-cat-page="${i}" class="w-9 h-9 rounded-lg text-sm font-semibold ${
+      catPage === i ? "bg-stone-900 text-white" : "bg-white border border-stone-200 text-stone-700 hover:border-stone-400"
     }">${i}</button>`;
   }
   pag.innerHTML = html;
+}
+
+function selectCategory(name) {
+  activeCat = name || null;
+  catPage = 1;
+  const url = activeCat ? `categories.html?cat=${encodeURIComponent(activeCat)}` : "categories.html";
+  try { history.replaceState(null, "", url); } catch (_) { /* file:// or sandboxed */ }
+  renderCategoryProducts();
 }
 
 /* ---------------------------------------------------------
@@ -114,6 +141,9 @@ function refreshPageGrids() {
    INIT
 --------------------------------------------------------- */
 document.addEventListener("DOMContentLoaded", async () => {
+  const overviewEl = document.getElementById("categories-overview");
+  if (overviewEl) overviewEl.innerHTML = skeletonGrid(8);
+
   await loadProductsFromAPI();
   await syncCartFromAPI();
   await syncWishlistFromAPI();
@@ -124,6 +154,17 @@ document.addEventListener("DOMContentLoaded", async () => {
   initSharedEvents();
 
   document.body.addEventListener("click", (e) => {
+    // category pills and overview tiles
+    const pill = e.target.closest("[data-cat-pill]");
+    if (pill) { selectCategory(pill.dataset.catPill); return; }
+    const link = e.target.closest("[data-cat-link]");
+    if (link && !e.metaKey && !e.ctrlKey && !e.shiftKey) {
+      e.preventDefault();
+      selectCategory(link.dataset.catLink);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+
     // category pagination
     const pageBtn = e.target.closest("[data-cat-page]");
     if (pageBtn) {

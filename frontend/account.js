@@ -8,17 +8,27 @@
 --------------------------------------------------------- */
 const TABS = ["cart", "wishlist", "orders", "profile", "checkout", "success", "failed", "tracking", "invoice", "login"];
 
+function renderStaticIcons() {
+  document.querySelectorAll("[data-icon]").forEach((el) => {
+    el.innerHTML = icon(el.dataset.icon, el.dataset.iconClass || "w-5 h-5");
+  });
+}
+
 function showTab(id) {
   TABS.forEach((t) => {
     const el = document.getElementById("tab-" + t);
     if (el) el.classList.toggle("hidden", t !== id);
   });
   // update sidebar active state
-  document.querySelectorAll("[data-tab]").forEach((btn) => {
-    btn.classList.toggle("bg-brand-50",   btn.dataset.tab === id);
-    btn.classList.toggle("text-brand-600",btn.dataset.tab === id);
-    btn.classList.toggle("font-semibold", btn.dataset.tab === id);
+  document.querySelectorAll("#account-sidebar [data-tab]").forEach((btn) => {
+    const active = btn.dataset.tab === id;
+    btn.classList.toggle("bg-stone-100", active);
+    btn.classList.toggle("text-stone-900", active);
+    btn.classList.toggle("font-medium", active);
+    btn.classList.toggle("text-stone-600", !active);
+    if (active) btn.setAttribute("aria-current", "page"); else btn.removeAttribute("aria-current");
   });
+  updateSidebarAuth();
   window.scrollTo({ top: 0, behavior: "smooth" });
   if (id === "cart")     renderCart();
   if (id === "wishlist") renderWishlist();
@@ -27,7 +37,6 @@ function showTab(id) {
   if (id === "tracking") renderTracking();
   if (id === "invoice")  renderInvoice();
   if (id === "profile")  loadProfile();
-  if (id === "login")    updateSidebarAuth();
 }
 
 /* ---------------------------------------------------------
@@ -47,7 +56,7 @@ function renderCart() {
   if (!wrap) return;
   if (cart.length === 0) {
     wrap.innerHTML = emptyStateHTML("Your cart is empty.", "Looks like you haven't added anything yet.", null) +
-      `<div class="text-center -mt-6"><a href="shop.html" class="text-sm font-semibold text-blue-600 hover:underline">Continue Shopping</a></div>`;
+      `<div class="text-center -mt-6"><a href="shop.html" class="link text-sm">Continue shopping</a></div>`;
     const panel = document.getElementById("cart-summary-panel");
     if (panel) panel.classList.add("opacity-50", "pointer-events-none");
   } else {
@@ -57,24 +66,26 @@ function renderCart() {
       const p = findProduct(c.id);
       if (!p) return "";
       return `
-      <div class="flex gap-4 bg-white rounded-2xl border border-slate-200 p-4">
-        <img src="${safeUrl(productImage(p.image))}" class="w-24 h-24 rounded-xl object-cover" alt="${esc(p.name)}"/>
-        <div class="flex-1 flex flex-col justify-between">
-          <div>
-            <p class="text-xs text-blue-600 font-semibold uppercase">${esc(p.category)}</p>
-            <p class="font-semibold text-slate-900 text-sm">${esc(p.name)}</p>
-            <p class="text-sm text-slate-500">${formatINR(p.price)} each</p>
-          </div>
-          <div class="flex items-center justify-between mt-2">
-            <div class="flex items-center border border-slate-300 rounded-lg overflow-hidden">
-              <button data-decrease="${esc(p.id)}" class="px-3 py-1 hover:bg-slate-100">−</button>
-              <span class="px-4 py-1 text-sm font-semibold">${Number(c.qty)}</span>
-              <button data-increase="${esc(p.id)}" class="px-3 py-1 hover:bg-slate-100">+</button>
+      <div class="card flex gap-4 p-4">
+        <img src="${safeUrl(productImage(p.image))}" class="h-24 w-24 shrink-0 rounded-lg object-cover" alt="${esc(p.name)}"/>
+        <div class="flex min-w-0 flex-1 flex-col justify-between gap-3">
+          <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0">
+              <p class="eyebrow">${esc(p.category)}</p>
+              <p class="truncate text-sm font-medium">${esc(p.name)}</p>
+              <p class="text-sm text-stone-500">${formatINR(p.price)} each</p>
             </div>
-            <button data-remove-cart="${esc(p.id)}" class="text-xs font-semibold text-red-500 hover:underline">Remove</button>
+            <p class="shrink-0 font-semibold">${formatINR(p.price * c.qty)}</p>
+          </div>
+          <div class="flex items-center justify-between">
+            <div class="inline-flex items-center rounded-lg border border-stone-300">
+              <button type="button" data-decrease="${esc(p.id)}" class="btn-icon h-8 w-8" aria-label="Decrease quantity of ${esc(p.name)}">${icon("minus", "w-4 h-4")}</button>
+              <span class="min-w-[2rem] text-center text-sm font-medium">${Number(c.qty)}</span>
+              <button type="button" data-increase="${esc(p.id)}" class="btn-icon h-8 w-8" aria-label="Increase quantity of ${esc(p.name)}">${icon("plus", "w-4 h-4")}</button>
+            </div>
+            <button type="button" data-remove-cart="${esc(p.id)}" class="btn-icon h-8 w-8" aria-label="Remove ${esc(p.name)} from cart">${icon("trash", "w-4 h-4")}</button>
           </div>
         </div>
-        <div class="text-right font-bold text-slate-900">${formatINR(p.price * c.qty)}</div>
       </div>`;
     }).join("");
   }
@@ -84,11 +95,11 @@ function renderCart() {
 function renderCartSummary() {
   const { subtotal, discount, shipping, cod, total } = calculateTotal();
   const html = `
-    <div class="flex justify-between text-sm text-slate-600"><span>Subtotal</span><span>${formatINR(subtotal)}</span></div>
-    ${discount > 0 ? `<div class="flex justify-between text-sm text-emerald-600"><span>Discount ${appliedCoupon ? "(" + esc(appliedCoupon) + ")" : ""}</span><span>-${formatINR(discount)}</span></div>` : ""}
-    <div class="flex justify-between text-sm text-slate-600"><span>Shipping</span><span>${shipping === 0 ? "FREE" : formatINR(shipping)}</span></div>
-    ${cod > 0 ? `<div class="flex justify-between text-sm text-slate-600"><span>COD Fee</span><span>${formatINR(cod)}</span></div>` : ""}
-    <div class="border-t border-slate-200 pt-3 flex justify-between font-bold text-slate-900 text-base"><span>Total</span><span>${formatINR(total)}</span></div>`;
+    <div class="flex justify-between text-sm text-stone-600"><dt>Subtotal</dt><dd>${formatINR(subtotal)}</dd></div>
+    ${discount > 0 ? `<div class="flex justify-between text-sm text-emerald-700"><dt>Discount ${appliedCoupon ? "(" + esc(appliedCoupon) + ")" : ""}</dt><dd>-${formatINR(discount)}</dd></div>` : ""}
+    <div class="flex justify-between text-sm text-stone-600"><dt>Shipping</dt><dd>${shipping === 0 ? "Free" : formatINR(shipping)}</dd></div>
+    ${cod > 0 ? `<div class="flex justify-between text-sm text-stone-600"><dt>COD fee</dt><dd>${formatINR(cod)}</dd></div>` : ""}
+    <div class="mt-1 flex justify-between border-t border-stone-200 pt-3 text-base font-semibold"><dt>Total</dt><dd>${formatINR(total)}</dd></div>`;
   document.querySelectorAll(".cart-summary-values").forEach((el) => (el.innerHTML = html));
   document.querySelectorAll(".cart-total-badge").forEach((el) => (el.textContent = formatINR(total)));
   document.querySelectorAll(".checkout-pay-amount").forEach((el) => (el.textContent = formatINR(total)));
@@ -132,7 +143,7 @@ function renderWishlist() {
   if (items.length === 0) {
     wrap.className = "";
     wrap.innerHTML = emptyStateHTML("Your wishlist is empty.", "Start adding products you love.", null) +
-      `<div class="text-center -mt-6"><a href="shop.html" class="text-sm font-semibold text-blue-600 hover:underline">Explore Products</a></div>`;
+      `<div class="text-center -mt-6"><a href="shop.html" class="link text-sm">Explore products</a></div>`;
   } else {
     wrap.className = "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5";
     wrap.innerHTML = items.map(productCardHTML).join("");
@@ -140,7 +151,7 @@ function renderWishlist() {
 }
 
 function refreshPageGrids() {
-  const activeTab = document.querySelector("[data-tab].bg-brand-50")?.dataset.tab;
+  const activeTab = document.querySelector("#account-sidebar [data-tab].bg-stone-100")?.dataset.tab;
   if (activeTab === "wishlist") renderWishlist();
   if (activeTab === "cart")     renderCart();
 }
@@ -148,39 +159,53 @@ function refreshPageGrids() {
 /* ---------------------------------------------------------
    ORDERS
 --------------------------------------------------------- */
+/* Literal class strings per status, so the Tailwind compiler can see them */
+const ORDER_BADGE_CLASSES = {
+  PENDING:    "badge badge-warning",
+  CONFIRMED:  "badge badge-accent",
+  PROCESSING: "badge badge-accent",
+  SHIPPED:    "badge badge-accent",
+  DELIVERED:  "badge badge-success",
+  CANCELLED:  "badge badge-danger",
+  FAILED:     "badge badge-danger",
+};
+function orderBadgeClass(status) {
+  return ORDER_BADGE_CLASSES[String(status).toUpperCase()] || "badge";
+}
+function orderStatusLabel(status) {
+  const t = String(status || "");
+  return t.charAt(0).toUpperCase() + t.slice(1).toLowerCase();
+}
+
 function renderOrders() {
   const wrap = document.getElementById("orders-list");
   if (!wrap) return;
   if (orders.length === 0) {
     wrap.innerHTML = emptyStateHTML("No orders yet.", "Your order history will appear here.", null) +
-      `<div class="text-center -mt-6"><a href="shop.html" class="text-sm font-semibold text-blue-600 hover:underline">Start Shopping</a></div>`;
+      `<div class="text-center -mt-6"><a href="shop.html" class="link text-sm">Start shopping</a></div>`;
     return;
   }
   wrap.innerHTML = orders.map((o) => `
-    <div class="bg-white rounded-2xl border border-slate-200 p-5">
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
-        <div>
-          <p class="text-xs text-slate-400 font-medium">Order ID</p>
-          <p class="font-bold text-slate-900">#${esc(o.orderId)}</p>
+    <div class="card p-5">
+      <div class="mb-4 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+        <div class="min-w-0">
+          <p class="eyebrow">Order ID</p>
+          <p class="break-all font-semibold">#${esc(o.orderId)}</p>
         </div>
-        <div class="text-sm">
-          <p class="text-slate-400">${new Date(o.createdAt).toLocaleDateString("en-IN", { day: "2-digit", month: "long", year: "numeric" })}</p>
-        </div>
-        <span class="inline-block px-3 py-1 rounded-full text-xs font-semibold ${
-          o.orderStatus === "CONFIRMED" ? "bg-emerald-100 text-emerald-700" : "bg-red-100 text-red-600"
-        }">${esc(o.orderStatus)}</span>
-        <p class="font-bold text-slate-900">${formatINR(o.totalAmount)}</p>
+        <p class="text-sm text-stone-500">${new Date(o.createdAt).toLocaleDateString("en-IN", { day: "2-digit", month: "long", year: "numeric" })}</p>
+        <span class="${orderBadgeClass(o.orderStatus)}">${esc(orderStatusLabel(o.orderStatus))}</span>
+        <p class="font-semibold">${formatINR(o.totalAmount)}</p>
       </div>
       <div class="flex flex-wrap gap-2">
         ${o.products.map((p) => `
-          <div class="flex items-center gap-2 text-xs text-slate-600 bg-slate-50 rounded-lg px-3 py-1.5">
-            <span>${esc(p.name)}</span><span class="text-slate-400">×${Number(p.qty)}</span>
+          <div class="flex items-center gap-2 rounded-lg bg-stone-50 px-3 py-1.5 text-xs text-stone-600">
+            <span>${esc(p.name)}</span><span class="text-stone-500">Qty ${Number(p.qty)}</span>
           </div>`).join("")}
       </div>
       ${o.orderStatus === "CONFIRMED" ? `
-      <div class="mt-4 flex gap-3">
-        <button data-view-tracking="${esc(o.orderId)}" class="text-xs font-semibold text-brand-600 hover:underline">Track Order</button>
-        <button data-view-invoice="${esc(o.orderId)}" class="text-xs font-semibold text-slate-600 hover:underline">View Invoice</button>
+      <div class="mt-4 flex gap-4">
+        <button type="button" data-view-tracking="${esc(o.orderId)}" class="link text-sm">Track order</button>
+        <button type="button" data-view-invoice="${esc(o.orderId)}" class="link text-sm">View invoice</button>
       </div>` : ""}
     </div>`).join("");
 }
@@ -195,9 +220,9 @@ function renderCheckoutSummary() {
   wrap.innerHTML = cart.map((c) => {
     const p = findProduct(c.id);
     if (!p) return "";
-    return `<div class="flex justify-between text-sm py-1.5 border-b border-slate-100 last:border-0">
-      <span class="text-slate-600">${esc(p.name)} <span class="text-slate-400">×${Number(c.qty)}</span></span>
-      <span class="font-medium text-slate-900">${formatINR(p.price * c.qty)}</span>
+    return `<div class="flex justify-between gap-3 border-b border-stone-100 py-1.5 text-sm last:border-0">
+      <span class="text-stone-600">${esc(p.name)} <span class="text-stone-500">Qty ${Number(c.qty)}</span></span>
+      <span class="shrink-0 font-medium">${formatINR(p.price * c.qty)}</span>
     </div>`;
   }).join("");
 }
@@ -206,9 +231,18 @@ function selectDelivery(type) {
   selectedDeliveryFee = type === "express" ? 99 : 0;
   document.querySelectorAll("[data-delivery-option]").forEach((el) => {
     const active = el.dataset.deliveryOption === type;
-    el.classList.toggle("border-blue-600", active);
-    el.classList.toggle("bg-blue-50",      active);
-    el.querySelector(".radio-dot")?.classList.toggle("bg-blue-600", active);
+    el.classList.toggle("border-stone-900", active);
+    el.classList.toggle("bg-stone-50",      active);
+    el.classList.toggle("border-stone-200", !active);
+    const dot = el.querySelector(".radio-dot");
+    if (dot) {
+      dot.classList.toggle("border-stone-900", active);
+      dot.classList.toggle("bg-stone-900",     active);
+      dot.classList.toggle("ring-2",           active);
+      dot.classList.toggle("ring-inset",       active);
+      dot.classList.toggle("ring-white",       active);
+      dot.classList.toggle("border-stone-300", !active);
+    }
   });
   renderCartSummary();
 }
@@ -246,9 +280,8 @@ function selectPaymentMethod(method) {
   selectedPaymentMethod = method;
   document.querySelectorAll("[data-payment-option]").forEach((el) => {
     const active = el.dataset.paymentOption === method;
-    el.classList.toggle("border-blue-600", active);
-    el.classList.toggle("bg-blue-50",      active);
-    el.querySelector(".payment-check")?.classList.toggle("opacity-100", active);
+    const radio = el.querySelector('input[type="radio"]');
+    if (radio) radio.checked = active;
   });
   document.querySelectorAll("[data-payment-panel]").forEach((el) => {
     el.classList.toggle("hidden", el.dataset.paymentPanel !== method);
@@ -261,10 +294,10 @@ function verifyUPI() {
   const msg   = document.getElementById("upi-verify-message");
   const re    = /^[\w.\-]{2,}@[a-zA-Z]{2,}$/;
   if (re.test(input?.value.trim())) {
-    if (msg) msg.innerHTML = `<span class="text-emerald-600 font-medium text-sm">✓ UPI ID verified</span>`;
+    if (msg) msg.innerHTML = `<span class="inline-flex items-center gap-1.5 text-sm font-medium text-emerald-700">${icon("check-circle", "w-4 h-4")}UPI ID verified</span>`;
     if (input) input.dataset.verified = "true";
   } else {
-    if (msg) msg.innerHTML = `<span class="text-red-500 font-medium text-sm">✕ Invalid UPI ID</span>`;
+    if (msg) msg.innerHTML = `<span class="inline-flex items-center gap-1.5 text-sm font-medium text-red-700">${icon("alert-circle", "w-4 h-4")}Invalid UPI ID</span>`;
     if (input) input.dataset.verified = "false";
   }
 }
@@ -284,7 +317,7 @@ function validatePaymentMethod() {
       toast("Please complete valid card details.", "error"); return false;
     }
   }
-  if (selectedPaymentMethod === "netbanking" && !document.querySelector("[data-bank-option].border-blue-600")) {
+  if (selectedPaymentMethod === "netbanking" && !document.querySelector('[data-bank-option][aria-pressed="true"]')) {
     toast("Please select a bank.", "error"); return false;
   }
   return true;
@@ -325,7 +358,7 @@ async function processPayment() {
       const paymentDetails = {};
       if (selectedPaymentMethod === "upi") paymentDetails.upiId = document.getElementById("upi-id")?.value;
       if (selectedPaymentMethod === "card") paymentDetails.cardLast4 = (document.getElementById("card-number")?.value || "").replace(/\s/g, "").slice(-4);
-      if (selectedPaymentMethod === "netbanking") paymentDetails.bankName = document.querySelector("[data-bank-option].border-blue-600")?.textContent;
+      if (selectedPaymentMethod === "netbanking") paymentDetails.bankName = document.querySelector('[data-bank-option][aria-pressed="true"]')?.textContent;
 
       console.log("[Payment] Saving payment...", { orderId: orderResult._id, method: apiPaymentMethod, details: paymentDetails });
       const paymentResult = await apiCreatePayment(orderResult._id, apiPaymentMethod, paymentDetails);
@@ -424,18 +457,18 @@ function renderTracking(orderId) {
   const stages = ["Order Confirmed", "Processing", "Packed", "Shipped", "Out for Delivery", "Delivered"];
   const currentIndex = 1;
   wrap.innerHTML = `
-    <div class="bg-white rounded-2xl border border-slate-200 p-6 mb-6">
-      <p class="text-sm text-slate-500">Order ID</p>
-      <p class="text-lg font-bold text-slate-900">#${esc(order.orderId)}</p>
+    <div class="card mb-6 p-6">
+      <p class="text-sm text-stone-500">Order ID</p>
+      <p class="break-all text-lg font-semibold">#${esc(order.orderId)}</p>
     </div>
-    <div class="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 overflow-x-auto">
-      <div class="flex items-center justify-between relative min-w-[560px]">
-        <div class="absolute top-4 left-0 right-0 h-1 bg-slate-100"></div>
-        <div class="absolute top-4 left-0 h-1 bg-blue-600" style="width:${(currentIndex / (stages.length - 1)) * 100}%"></div>
+    <div class="card overflow-x-auto p-6 sm:p-8">
+      <div class="relative flex min-w-[560px] items-start justify-between">
+        <div class="absolute left-0 right-0 top-4 h-1 bg-stone-100"></div>
+        <div class="absolute left-0 top-4 h-1 bg-stone-900" style="width:${(currentIndex / (stages.length - 1)) * 100}%"></div>
         ${stages.map((s, i) => `
-          <div class="relative z-10 flex flex-col items-center gap-2 flex-1">
-            <div class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold ${i <= currentIndex ? "bg-blue-600 text-white" : "bg-slate-200 text-slate-500"}">${i <= currentIndex ? "✓" : i + 1}</div>
-            <p class="text-[11px] text-center font-medium ${i <= currentIndex ? "text-slate-900" : "text-slate-400"} max-w-[70px]">${s}</p>
+          <div class="relative z-10 flex flex-1 flex-col items-center gap-2">
+            <div class="flex h-8 w-8 items-center justify-center rounded-full text-xs font-semibold ${i <= currentIndex ? "bg-stone-900 text-white" : "bg-stone-200 text-stone-500"}">${i <= currentIndex ? icon("check", "w-4 h-4") : i + 1}</div>
+            <p class="max-w-[70px] text-center text-[11px] font-medium ${i <= currentIndex ? "text-stone-900" : "text-stone-500"}">${s}</p>
           </div>`).join("")}
       </div>
     </div>`;
@@ -452,49 +485,49 @@ function renderInvoice(orderId) {
   wrap.innerHTML = `
     <div class="flex justify-between items-start mb-8">
       <div>
-        <p class="text-2xl font-extrabold text-blue-600">BlueShell</p>
-        <p class="text-xs text-slate-500 mt-1">www.blueshell.example · support@blueshell.example</p>
+        <p class="text-2xl font-semibold text-stone-900">BlueShell</p>
+        <p class="text-xs text-stone-500 mt-1">www.blueshell.example, support@blueshell.example</p>
       </div>
       <div class="text-right">
-        <p class="text-sm font-semibold text-slate-900">Invoice</p>
-        <p class="text-xs text-slate-500">Order #${esc(order.orderId)}</p>
-        <p class="text-xs text-slate-500">${new Date(order.createdAt).toLocaleDateString("en-IN", { day: "2-digit", month: "long", year: "numeric" })}</p>
+        <p class="text-sm font-semibold text-stone-900">Invoice</p>
+        <p class="text-xs text-stone-500">Order #${esc(order.orderId)}</p>
+        <p class="text-xs text-stone-500">${new Date(order.createdAt).toLocaleDateString("en-IN", { day: "2-digit", month: "long", year: "numeric" })}</p>
       </div>
     </div>
     <div class="grid grid-cols-2 gap-6 mb-8 text-sm">
       <div>
-        <p class="text-xs uppercase text-slate-400 font-semibold mb-1">Billed To</p>
-        <p class="font-medium text-slate-900">${esc(order.customer.name)}</p>
-        <p class="text-slate-500">${esc(order.customer.address)}, ${esc(order.customer.city)}</p>
-        <p class="text-slate-500">${esc(order.customer.state)}, ${esc(order.customer.country)} - ${esc(order.customer.pincode)}</p>
-        <p class="text-slate-500">${esc(order.customer.email)} · ${esc(order.customer.phone)}</p>
+        <p class="eyebrow mb-1">Billed To</p>
+        <p class="font-medium text-stone-900">${esc(order.customer.name)}</p>
+        <p class="text-stone-500">${esc(order.customer.address)}, ${esc(order.customer.city)}</p>
+        <p class="text-stone-500">${esc(order.customer.state)}, ${esc(order.customer.country)} - ${esc(order.customer.pincode)}</p>
+        <p class="text-stone-500">${esc(order.customer.email)}, ${esc(order.customer.phone)}</p>
       </div>
       <div class="text-right">
-        <p class="text-xs uppercase text-slate-400 font-semibold mb-1">Payment</p>
-        <p class="font-medium text-slate-900 capitalize">${esc(order.paymentMethod)}</p>
-        <p class="text-emerald-600 font-medium">${esc(order.paymentStatus)}</p>
+        <p class="eyebrow mb-1">Payment</p>
+        <p class="font-medium text-stone-900 capitalize">${esc(order.paymentMethod)}</p>
+        <p class="text-emerald-700 font-medium">${esc(order.paymentStatus)}</p>
       </div>
     </div>
     <table class="w-full text-sm mb-6">
-      <thead><tr class="border-b border-slate-200 text-slate-500 text-xs uppercase">
+      <thead><tr class="border-b border-stone-200 text-stone-500 text-xs uppercase">
         <th class="text-left py-2">Product</th><th class="text-center py-2">Qty</th><th class="text-right py-2">Price</th><th class="text-right py-2">Total</th>
       </tr></thead>
       <tbody>
-        ${order.products.map((p) => `<tr class="border-b border-slate-100">
-          <td class="py-2 text-slate-800">${esc(p.name)}</td>
-          <td class="py-2 text-center text-slate-600">${Number(p.qty)}</td>
-          <td class="py-2 text-right text-slate-600">${formatINR(p.price)}</td>
-          <td class="py-2 text-right font-medium text-slate-900">${formatINR(p.price * p.qty)}</td>
+        ${order.products.map((p) => `<tr class="border-b border-stone-100">
+          <td class="py-2 text-stone-800">${esc(p.name)}</td>
+          <td class="py-2 text-center text-stone-600">${Number(p.qty)}</td>
+          <td class="py-2 text-right text-stone-600">${formatINR(p.price)}</td>
+          <td class="py-2 text-right font-medium text-stone-900">${formatINR(p.price * p.qty)}</td>
         </tr>`).join("")}
       </tbody>
     </table>
     <div class="flex justify-end">
       <div class="w-64 space-y-1.5 text-sm">
-        <div class="flex justify-between text-slate-600"><span>Subtotal</span><span>${formatINR(order.subtotal)}</span></div>
-        <div class="flex justify-between text-slate-600"><span>Discount</span><span>-${formatINR(order.discount)}</span></div>
-        <div class="flex justify-between text-slate-600"><span>Shipping</span><span>${order.shipping === 0 ? "FREE" : formatINR(order.shipping)}</span></div>
-        ${order.cod ? `<div class="flex justify-between text-slate-600"><span>COD Fee</span><span>${formatINR(order.cod)}</span></div>` : ""}
-        <div class="flex justify-between font-bold text-slate-900 border-t border-slate-200 pt-2"><span>Total</span><span>${formatINR(order.totalAmount)}</span></div>
+        <div class="flex justify-between text-stone-600"><span>Subtotal</span><span>${formatINR(order.subtotal)}</span></div>
+        <div class="flex justify-between text-stone-600"><span>Discount</span><span>-${formatINR(order.discount)}</span></div>
+        <div class="flex justify-between text-stone-600"><span>Shipping</span><span>${order.shipping === 0 ? "Free" : formatINR(order.shipping)}</span></div>
+        ${order.cod ? `<div class="flex justify-between text-stone-600"><span>COD Fee</span><span>${formatINR(order.cod)}</span></div>` : ""}
+        <div class="flex justify-between font-bold text-stone-900 border-t border-stone-200 pt-2"><span>Total</span><span>${formatINR(order.totalAmount)}</span></div>
       </div>
     </div>`;
 }
@@ -503,18 +536,11 @@ function renderInvoice(orderId) {
    LOGIN / REGISTER
 --------------------------------------------------------- */
 function updateSidebarAuth() {
-  const loginBtn   = document.getElementById("sidebar-login-btn");
-  const logoutBtn  = document.getElementById("logout-btn");
-  const loginLabel = document.getElementById("sidebar-login-label");
-  if (isLoggedIn()) {
-    if (loginBtn) loginBtn.classList.add("hidden");
-    if (logoutBtn) logoutBtn.classList.remove("hidden");
-  } else {
-    if (loginBtn) loginBtn.classList.remove("hidden");
-    if (loginBtn) loginBtn.classList.remove("hidden");
-    if (loginLabel) loginLabel.textContent = "Sign In";
-    if (logoutBtn) logoutBtn.classList.add("hidden");
-  }
+  const loggedIn = isLoggedIn();
+  const sidebar  = document.getElementById("account-sidebar");
+  const layout   = document.getElementById("account-layout");
+  if (sidebar) sidebar.classList.toggle("hidden", !loggedIn);
+  if (layout)  layout.classList.toggle("lg:grid-cols-[15rem_1fr]", loggedIn);
 }
 
 async function handleLogin(e) {
@@ -527,10 +553,10 @@ async function handleLogin(e) {
   if (!email || !password) { msgEl.innerHTML = alertHTML("Please fill in all fields.", "error"); return; }
 
   btn.disabled = true;
-  btn.textContent = "Signing in…";
+  btn.textContent = "Signing in...";
   const data = await apiLogin(email, password);
   btn.disabled = false;
-  btn.textContent = "Sign In";
+  btn.textContent = "Sign in";
 
   if (!data) { msgEl.innerHTML = alertHTML(apiErrorMessage("Login failed. Please try again."), "error"); return; }
   if (!data.user) { msgEl.innerHTML = alertHTML(data.message || "Invalid email or password", "error"); return; }
@@ -564,10 +590,10 @@ async function handleRegister(e) {
   if (password.length < 6) { msgEl.innerHTML = alertHTML("Password must be at least 6 characters.", "error"); return; }
 
   btn.disabled = true;
-  btn.textContent = "Creating account…";
+  btn.textContent = "Creating account...";
   const data = await apiRegister(name, email, password);
   btn.disabled = false;
-  btn.textContent = "Create Account";
+  btn.textContent = "Create account";
 
   if (!data) { msgEl.innerHTML = alertHTML(apiErrorMessage("Registration failed. Please try again."), "error"); return; }
   if (!data.user) { msgEl.innerHTML = alertHTML(data.message || "Registration failed", "error"); return; }
@@ -643,16 +669,17 @@ document.addEventListener("DOMContentLoaded", async () => {
   await syncWishlistFromAPI();
 
   initSharedEvents();
+  renderStaticIcons();
   updateSidebarAuth();
   showTab(readHashTab());
+  /* Links to account.html#cart (header icons, "Go to cart") only change the hash
+     when we are already on this page, so switch tabs on hashchange too. */
+  window.addEventListener("hashchange", () => showTab(readHashTab()));
 
-  document.body.addEventListener("click", (e) => {
+  document.body.addEventListener("click", async (e) => {
     // sidebar tab nav
     const tabBtn = e.target.closest("[data-tab]");
     if (tabBtn) { showTab(tabBtn.dataset.tab); return; }
-
-    // sidebar login button
-    if (e.target.closest("#sidebar-login-btn")) { showTab("login"); return; }
 
     // logout
     if (e.target.closest("#logout-btn")) { handleLogout(); return; }
@@ -674,11 +701,11 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     // cart quantity
     const decBtn = e.target.closest("[data-decrease]");
-    if (decBtn) { decreaseQuantity(decBtn.dataset.decrease); renderCart(); return; }
+    if (decBtn) { await decreaseQuantity(decBtn.dataset.decrease); renderCart(); return; }
     const incBtn = e.target.closest("[data-increase]");
-    if (incBtn) { increaseQuantity(incBtn.dataset.increase); renderCart(); return; }
+    if (incBtn) { await increaseQuantity(incBtn.dataset.increase); renderCart(); return; }
     const remBtn = e.target.closest("[data-remove-cart]");
-    if (remBtn) { removeFromCart(remBtn.dataset.removeCart); renderCart(); return; }
+    if (remBtn) { await removeFromCart(remBtn.dataset.removeCart); renderCart(); return; }
 
     // checkout proceed
     if (e.target.closest("#proceed-to-checkout-btn")) { showTab("checkout"); return; }
@@ -697,8 +724,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     // bank option
     const bankOpt = e.target.closest("[data-bank-option]");
     if (bankOpt) {
-      document.querySelectorAll("[data-bank-option]").forEach((b) => b.classList.remove("border-blue-600", "bg-blue-50"));
-      bankOpt.classList.add("border-blue-600", "bg-blue-50"); return;
+      document.querySelectorAll("[data-bank-option]").forEach((b) => {
+        b.classList.remove("border-stone-900", "bg-stone-50");
+        b.setAttribute("aria-pressed", "false");
+      });
+      bankOpt.classList.add("border-stone-900", "bg-stone-50");
+      bankOpt.setAttribute("aria-pressed", "true"); return;
     }
 
     // verify UPI

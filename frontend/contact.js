@@ -22,7 +22,7 @@ async function handleContactSubmit(e) {
 
   const btn = document.getElementById("contact-submit-btn");
   btn.disabled = true;
-  btn.textContent = "Sending…";
+  btn.textContent = "Sending...";
 
   if (USE_API) {
     const result = await apiSendContact(name, email, subject, message);
@@ -53,11 +53,13 @@ function initFAQ() {
       const isOpen = !panel.classList.contains("hidden");
       // close all
       document.querySelectorAll("[data-faq-panel]").forEach((p) => p.classList.add("hidden"));
-      document.querySelectorAll("[data-faq-icon]").forEach((i) => (i.textContent = "+"));
+      document.querySelectorAll("[data-faq-icon]").forEach((i) => i.classList.remove("rotate-180"));
+      document.querySelectorAll("[data-faq-toggle]").forEach((b) => b.setAttribute("aria-expanded", "false"));
       // open this one if was closed
       if (!isOpen) {
         panel.classList.remove("hidden");
-        btn.querySelector("[data-faq-icon]").textContent = "−";
+        btn.setAttribute("aria-expanded", "true");
+        btn.querySelector("[data-faq-icon]").classList.add("rotate-180");
       }
     });
   });
@@ -70,6 +72,9 @@ document.addEventListener("DOMContentLoaded", async () => {
   await loadProductsFromAPI();
   await syncWishlistFromAPI();
   initSharedEvents();
+  document.querySelectorAll("[data-icon]").forEach((el) => {
+    el.innerHTML = icon(el.dataset.icon, el.dataset.iconClass || "w-5 h-5");
+  });
   initFAQ();
 
   const form = document.getElementById("contact-form");
