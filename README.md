@@ -32,6 +32,16 @@ Set in `backend/.env` (never commit it). See `backend/.env.example`.
 
 Payments flow, webhooks and test-mode setup: [docs/payments.md](docs/payments.md).
 
+## Deploy (Render)
+
+`render.yaml` defines one free Render web service that runs the API and serves the frontend from the same URL.
+
+1. In MongoDB Atlas, under **Network Access**, allow `0.0.0.0/0`. Render's free tier has no fixed IP.
+2. In Render, choose **New → Blueprint** and pick this repo. Enter the secret values when asked: `MONGO_URI`, `JWT_SECRET`, `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` and `RAZORPAY_WEBHOOK_SECRET`.
+3. In the Razorpay dashboard, register the webhook at `https://<app>.onrender.com/api/payments/razorpay/webhook`. Use the same webhook secret and the events listed in [docs/payments.md](docs/payments.md).
+
+The free service sleeps when idle, so the first request after a while takes 30–50 seconds. Never run `npm run seed` against the production database.
+
 ## Test
 
 ```bash
