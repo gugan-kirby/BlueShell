@@ -14,8 +14,11 @@ const settingsRoutes = require("./routes/settingsRoutes");
 const customerRoutes = require("./routes/customerRoutes");
 const adminRoutes    = require("./routes/adminRoutes");
 const { adminOnly }  = require("./middleware/auth");
+const config         = require("./config/env");
 
 const app = express();
+/* 0 → false so express-rate-limit still warns (ERR_ERL_UNEXPECTED_X_FORWARDED_FOR) if we're behind an unconfigured proxy */
+app.set("trust proxy", config.trustProxy || false);
 const FRONTEND_DIR = path.join(__dirname, "..", "frontend");
 
 /* ── Middleware ── */

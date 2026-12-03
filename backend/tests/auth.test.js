@@ -1,5 +1,6 @@
 const request = require("supertest");
 const jwt     = require("jsonwebtoken");
+const bcrypt  = require("bcryptjs");
 const app     = require("../app");
 const { signToken, verifyToken } = require("../utils/token");
 
@@ -13,6 +14,15 @@ describe("POST /api/auth/register", () => {
     expect(res.body.user.email).toBe("asha@test.com");
     expect(res.body.user.password).toBeUndefined();
     expect(verifyToken(res.body.token).sub).toBe(String(res.body.user._id));
+  });
+
+  test.each([
+    ["numeric password", { ...creds, password: 1234567 }],
+    ["object email",     { ...creds, email: { $ne: "" } }],
+    ["numeric name",     { ...creds, name: 42 }],
+  ])("rejects a %s with 400", async (_label, body) => {
+    const res = await request(app).post("/api/auth/register").send(body);
+    expect(res.status).toBe(400);
   });
 });
 
@@ -31,6 +41,27 @@ describe("POST /api/auth/login", () => {
     const res = await request(app).post("/api/auth/login").send({ email: creds.email, password: "wrong-pass" });
     expect(res.status).toBe(401);
     expect(res.body.token).toBeUndefined();
+  });
+
+  test.each([
+    ["numeric password, existing email", () => ({ email: creds.email, password: 123456 })],
+    ["numeric password, unknown email",  () => ({ email: "nobody@test.com", password: 123456 })],
+    ["object email",                     () => ({ email: { $gt: "" }, password: creds.password })],
+    ["blank email",                      () => ({ email: "  ", password: creds.password })],
+  ])("rejects %s with 400, so existing and unknown accounts look the same", async (_label, make) => {
+    const res = await request(app).post("/api/auth/login").send(make());
+    expect(res.status).toBe(400);
+  });
+
+  test("an unknown email still costs one bcrypt compare (no timing oracle)", async () => {
+    const spy = jest.spyOn(bcrypt, "compare");
+    try {
+      const res = await request(app).post("/api/auth/login").send({ email: "nobody@test.com", password: "wrong-pass" });
+      expect(res.status).toBe(401);
+      expect(spy).toHaveBeenCalledTimes(1);
+    } finally {
+      spy.mockRestore();
+    }
   });
 });
 

@@ -1,6 +1,7 @@
 const express                                   = require("express");
 const Contact                                   = require("../models/Contact");
 const { adminOnly, authenticate, optionalAuth } = require("../middleware/auth");
+const { contactLimiter }                        = require("../middleware/rateLimit");
 
 const router = express.Router();
 
@@ -9,7 +10,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/;
 
 /* POST /api/contact
    Body: { name, email, subject, message } — linked to the user only when signed in */
-router.post("/", optionalAuth, async (req, res) => {
+router.post("/", contactLimiter, optionalAuth, async (req, res) => {
   try {
     const fields = { name: req.body.name, email: req.body.email, subject: req.body.subject, message: req.body.message };
     if (Object.values(fields).some((v) => typeof v !== "string" || !v.trim())) {

@@ -1,21 +1,27 @@
-const express          = require("express");
-const User             = require("../models/User");
-const { signToken }    = require("../utils/token");
-const { authenticate } = require("../middleware/auth");
+const express                                           = require("express");
+const bcrypt                                            = require("bcryptjs");
+const User                                              = require("../models/User");
+const { signToken }                                     = require("../utils/token");
+const { authenticate }                                  = require("../middleware/auth");
+const { loginLimiter, registerLimiter, profileLimiter } = require("../middleware/rateLimit");
 
 const router = express.Router();
+
+/* Compared against when the email is unknown, so both login failures cost one bcrypt round
+   (same cost factor as the User model) and response time doesn't reveal which emails exist */
+const DUMMY_HASH = bcrypt.hashSync("dummy-password-for-timing", 10);
 
 
   //  POST /api/auth/register
   //  Body: { name, email, password, phone? }
 
-router.post("/register", async (req, res) => {
+router.post("/register", registerLimiter, async (req, res) => {
   try {
     const { name, email, password, phone } = req.body;
-    if (!name || !email || !password) {
+    if ([name, email, password].some((v) => typeof v !== "string") || !name.trim() || !email.trim() || !password) {
       return res.status(400).json({ success: false, message: "Name, email and password are required" });
     }
-    if (String(password).length < 6) {
+    if (password.length < 6) {
       return res.status(400).json({ success: false, message: "Password must be at least 6 characters" });
     }
 
@@ -42,15 +48,18 @@ router.post("/register", async (req, res) => {
   //  POST /api/auth/login
   //  Body: { email, password }
 
-router.post("/login", async (req, res) => {
+router.post("/login", loginLimiter, async (req, res) => {
   try {
     const { email, password } = req.body;
-    if (!email || !password) {
+    if (typeof email !== "string" || typeof password !== "string" || !email.trim() || !password) {
       return res.status(400).json({ success: false, message: "Email and password are required" });
     }
 
-    const user = await User.findOne({ email: String(email).toLowerCase() });
-    if (!user || !(await user.matchPassword(password))) {
+    const user = await User.findOne({ email: email.toLowerCase() });
+    let ok = false;
+    if (user) ok = await user.matchPassword(password);
+    else await bcrypt.compare(password, DUMMY_HASH); /* equalise timing with the known-email path */
+    if (!ok) {
       return res.status(401).json({ success: false, message: "Invalid email or password" });
     }
 
@@ -78,7 +87,7 @@ router.get("/profile", authenticate, (req, res) => {
 /* PUT /api/auth/profile — update the signed-in user
    Body: { name?, phone?, address?, password?, currentPassword? }
    A password change returns a fresh token; older tokens are revoked. */
-router.put("/profile", authenticate, async (req, res) => {
+router.put("/profile", authenticate, profileLimiter, async (req, res) => {
   const { name, phone, address, password, currentPassword } = req.body;
   const bad = (message) => res.status(400).json({ success: false, message });
 
@@ -97,6 +106,7 @@ router.put("/profile", authenticate, async (req, res) => {
       if (typeof password !== "string" || password.length < 6) return bad("Password must be a string of at least 6 characters");
       /* 400, not 401: a mistyped current password must not end the session */
       if (typeof currentPassword !== "string" || !(await req.user.matchPassword(currentPassword))) {
+        res.locals.badCurrentPassword = true; /* counted by profileLimiter */
         return bad("Current password is incorrect");
       }
     }

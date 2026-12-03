@@ -34,11 +34,19 @@ const config = {
     return value;
   },
 
+  /* Hops of reverse proxies to trust for client IPs (0 = none). Never trust X-Forwarded-For blindly: it is client-controlled. */
+  get trustProxy() {
+    const raw = process.env.TRUST_PROXY ?? "0";
+    if (!/^\d+$/.test(raw)) throw new Error("TRUST_PROXY must be a non-negative integer (number of proxy hops)");
+    return Number(raw);
+  },
+
   /* Read every required value once so startup fails fast (throws on bad config) */
   validate() {
     void config.mongoUri;
     void config.jwtSecret;
     void config.jwtExpiresIn;
+    void config.trustProxy;
   },
 };
 

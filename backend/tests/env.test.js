@@ -1,6 +1,6 @@
 const config = require("../config/env");
 
-const KEYS = ["PORT", "MONGO_URI", "JWT_SECRET", "JWT_EXPIRES_IN"];
+const KEYS = ["PORT", "MONGO_URI", "JWT_SECRET", "JWT_EXPIRES_IN", "TRUST_PROXY"];
 let saved;
 beforeEach(() => { saved = Object.fromEntries(KEYS.map((k) => [k, process.env[k]])); });
 afterEach(() => {
@@ -65,4 +65,19 @@ test("validate passes with good configuration and checks expiry too", () => {
   expect(() => config.validate()).not.toThrow();
   process.env.JWT_EXPIRES_IN = "0";
   expect(() => config.validate()).toThrow(/timespan/);
+});
+
+test("trustProxy defaults to 0", () => {
+  delete process.env.TRUST_PROXY;
+  expect(config.trustProxy).toBe(0);
+});
+
+test("trustProxy parses a hop count", () => {
+  process.env.TRUST_PROXY = "1";
+  expect(config.trustProxy).toBe(1);
+});
+
+test.each(["true", "-1", "1.5", ""])("trustProxy rejects %p", (value) => {
+  process.env.TRUST_PROXY = value;
+  expect(() => config.trustProxy).toThrow(/TRUST_PROXY/);
 });
