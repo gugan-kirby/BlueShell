@@ -17,7 +17,8 @@ function paymentMatches(order, payment, rzpPayment) {
     && Number(rzpPayment.amount) === toPaise(order.totalPrice);
 }
 
-/* Record the winning payment on the Payment document. Idempotent: never rewrites a Success. */
+/* Record the winning payment on the Payment document. Only called once the Order names this
+   payment as its winner, so it may overwrite a not-yet-Success record (e.g. a stale refund write). */
 async function recordPaymentSuccess(paymentDocId, rzpPayment) {
   await Payment.updateOne(
     { _id: paymentDocId, status: { $ne: "Success" } },
@@ -38,8 +39,8 @@ async function markPaid(orderId, rzpPayment) {
     return { outcome: "already_paid", order };
   }
 
-  /* The winning payment id goes into the same atomic update, so a concurrent loser can
-     tell "paid by this same payment" from "paid by another payment" without a race */
+  /* The winning payment id is written in the same conditional update that flips the order, so the
+     Order alone says who won: a concurrent loser never has to guess from the Payment document */
   const paid = await Order.findOneAndUpdate(
     { _id: orderId, paymentStatus: "Pending", status: { $ne: "Cancelled" } },
     { $set: { paymentStatus: "Success", status: "Confirmed", paymentExpiresAt: null, razorpayPaymentId: rzpPayment.id } },
@@ -52,19 +53,27 @@ async function markPaid(orderId, rzpPayment) {
 
   const fresh = await Order.findById(orderId);
   if (fresh.paymentStatus === "Success") {
-    if (fresh.razorpayPaymentId === rzpPayment.id) {
-      await recordPaymentSuccess(payment._id, rzpPayment); /* repairs a Payment left behind by a crash */
-      return { outcome: "already_paid", order: fresh };
+    const current = await Payment.findById(payment._id);
+    const winner  = fresh.razorpayPaymentId || current.razorpayPaymentId || null;
+    if (!winner || winner === rzpPayment.id) {
+      /* Paid by this payment, or paid with no winner on record (legacy data): never refund on a guess.
+         Backfill the winner where it is still missing. */
+      await Order.updateOne({ _id: orderId, paymentStatus: "Success", razorpayPaymentId: null }, { $set: { razorpayPaymentId: rzpPayment.id } });
+      await Payment.updateOne({ _id: payment._id, razorpayPaymentId: null }, { $set: { razorpayPaymentId: rzpPayment.id } });
+      await recordPaymentSuccess(payment._id, rzpPayment);
+      return { outcome: "already_paid", order: await Order.findById(orderId) };
     }
-    /* Paid already by a different payment id: a double charge, refund it */
-    return refundLatePayment(fresh, await Payment.findById(payment._id), rzpPayment);
+    /* Paid already by a different, known payment: this one is a double charge, refund it */
+    return refundLatePayment(fresh, current, rzpPayment);
   }
   /* Order was cancelled (expired or by an admin) before money arrived: give it back */
   return refundLatePayment(fresh, payment, rzpPayment);
 }
 
-/* Refund a captured payment that can't be applied. The claim on refundedPaymentIds stops double refunds;
-   a failed refund releases the claim so the next webhook retry tries again. */
+/* Refund a captured payment that can't be applied: a late payment on a cancelled order, or an extra
+   charge on an order another payment already paid. The claim on refundedPaymentIds stops double refunds;
+   a failed refund releases the claim so the next webhook retry tries again. Every write that changes
+   state is conditional, so a concurrent markPaid is never overwritten. */
 async function refundLatePayment(order, payment, rzpPayment) {
   const claimed = await Payment.findOneAndUpdate(
     { _id: payment._id, refundedPaymentIds: { $ne: rzpPayment.id } },
@@ -72,19 +81,31 @@ async function refundLatePayment(order, payment, rzpPayment) {
     { new: true }
   );
   if (!claimed) return { outcome: "refunded", order };
+  let refund;
   try {
-    const refund = await rzp.refundPayment(rzpPayment.id);
-    const set = { refundId: refund.id };
-    if (payment.status !== "Success") Object.assign(set, { status: "Refunded", razorpayPaymentId: rzpPayment.id });
-    await Payment.updateOne({ _id: payment._id }, { $set: set });
-    if (order.paymentStatus !== "Success") await Order.updateOne({ _id: order._id }, { $set: { paymentStatus: "Refunded" } });
-    console.warn(`Refunded late payment ${rzpPayment.id} for order ${order._id} (refund ${refund.id})`);
-    return { outcome: "refunded", order: await Order.findById(order._id) };
+    refund = await rzp.refundPayment(rzpPayment.id);
   } catch (err) {
     await Payment.updateOne({ _id: payment._id }, { $pull: { refundedPaymentIds: rzpPayment.id } });
     console.error(`Refund failed for payment ${rzpPayment.id}:`, err?.message || err?.error?.description || "unknown error");
     return { outcome: "refund_failed", order };
   }
+  await Payment.updateOne(
+    { _id: payment._id },
+    { $push: { refunds: { paymentId: rzpPayment.id, refundId: refund.id, at: new Date() } } }
+  );
+  /* Late payment on an unpaid order: the record now shows the refunded money. A paid record is left alone. */
+  await Payment.updateOne(
+    { _id: payment._id, status: { $ne: "Success" } },
+    { $set: { status: "Refunded", razorpayPaymentId: rzpPayment.id, refundId: refund.id } }
+  );
+  /* Only an order that can no longer be paid (cancelled/expired/failed: paymentStatus Failed) becomes
+     Refunded; a Pending order may still be won by its real payment, and a Success order stays paid */
+  await Order.updateOne(
+    { _id: order._id, paymentStatus: { $nin: ["Success", "Pending"] } },
+    { $set: { paymentStatus: "Refunded" } }
+  );
+  console.warn(`Refunded payment ${rzpPayment.id} for order ${order._id} (refund ${refund.id})`);
+  return { outcome: "refunded", order: await Order.findById(order._id) };
 }
 
 /* A failed attempt (card declined, UPI rejected): note why; the order stays payable until it expires */

@@ -6,7 +6,7 @@ const Payment                           = require("../models/Payment");
 const Cart                              = require("../models/Cart");
 const rzp                               = require("../services/razorpay");
 const {
-  markPaid, markAttemptFailed, expireUnpaidOrders, expireIfDue, toPaise,
+  markPaid, markAttemptFailed, refundLatePayment, expireUnpaidOrders, expireIfDue, toPaise,
 }                                       = require("../services/orderPayments");
 const { makeFakeRazorpay }              = require("./fakeRazorpay");
 const { createUser, createAdmin, auth } = require("./helpers");
@@ -165,9 +165,91 @@ describe("markPaid", () => {
     expect(fake.refunds).toHaveLength(1);
     expect(fake.refunds[0].payment_id).toBe(second.id);
     expect(order.paymentStatus).toBe("Success");
+    expect(order.razorpayPaymentId).toBe(first.id);
     const payment = await paymentOf(placed.order);
     expect(payment.status).toBe("Success");
     expect(payment.razorpayPaymentId).toBe(first.id);
+    expect(payment.refundId).toBeNull();
+    expect(payment.refunds.map((r) => [r.paymentId, r.refundId])).toEqual([[second.id, fake.refunds[0].id]]);
+    expect(payment.refunds[0].at).toBeInstanceOf(Date);
+  });
+
+  test("an order paid with no winner id on record is already_paid, never refunded, and the id is backfilled", async () => {
+    const me = await createUser();
+    const placed = await placeOrder(me);
+    /* e.g. a legacy record: paid, but neither the Order nor the Payment names the Razorpay payment */
+    await Order.updateOne({ _id: placed.order._id }, { $set: { paymentStatus: "Success", status: "Confirmed" }, $unset: { razorpayPaymentId: 1 } });
+    await Payment.updateOne({ order: placed.order._id }, { $set: { status: "Success", paidAt: new Date() } });
+    const p = capturedFor(placed);
+
+    const { outcome, order } = await markPaid(placed.order._id, p);
+    expect(outcome).toBe("already_paid");
+    expect(fake.refunds).toHaveLength(0);
+    expect(order.razorpayPaymentId).toBe(p.id);
+    const payment = await paymentOf(placed.order);
+    expect(payment.status).toBe("Success");
+    expect(payment.razorpayPaymentId).toBe(p.id);
+    expect(payment.refundedPaymentIds).toEqual([]);
+  });
+
+  test("a winner recorded only on the Payment is honoured: the same payment is already_paid, another is refunded", async () => {
+    const me = await createUser();
+    const placed = await placeOrder(me);
+    const a = capturedFor(placed);
+    const b = capturedFor(placed);
+    await Order.updateOne({ _id: placed.order._id }, { paymentStatus: "Success", status: "Confirmed", razorpayPaymentId: null });
+    await Payment.updateOne({ order: placed.order._id }, { status: "Success", razorpayPaymentId: a.id });
+
+    expect((await markPaid(placed.order._id, a)).outcome).toBe("already_paid");
+    expect(fake.refunds).toHaveLength(0);
+    expect((await Order.findById(placed.order._id)).razorpayPaymentId).toBe(a.id);
+    expect((await markPaid(placed.order._id, b)).outcome).toBe("refunded");
+    expect(fake.refunds.map((r) => r.payment_id)).toEqual([b.id]);
+    expect((await paymentOf(placed.order)).razorpayPaymentId).toBe(a.id);
+  });
+
+  test("a stale refund racing the winning markPaid never un-pays the order", async () => {
+    for (let round = 0; round < 5; round++) {
+      fake.refunds.length = 0;
+      const me = await createUser();
+      const placed = await placeOrder(me);
+      const a = capturedFor(placed);
+      const b = capturedFor(placed);
+      /* Stale snapshots taken while the order was still unpaid */
+      const staleOrder = await Order.findById(placed.order._id);
+      const stalePayment = await paymentOf(placed.order);
+
+      const [result] = await Promise.all([
+        markPaid(placed.order._id, a),
+        refundLatePayment(staleOrder, stalePayment, b),
+      ]);
+      expect(result.outcome).toBe("paid");
+
+      const order = await Order.findById(placed.order._id);
+      expect(order.paymentStatus).toBe("Success");
+      expect(order.razorpayPaymentId).toBe(a.id);
+      const payment = await paymentOf(placed.order);
+      expect(payment.status).toBe("Success");
+      expect(payment.razorpayPaymentId).toBe(a.id);
+      expect(fake.refunds.map((r) => r.payment_id)).toEqual([b.id]);
+      expect(payment.refunds.map((r) => r.paymentId)).toEqual([b.id]);
+    }
+  });
+
+  test("a stale refund that lands after the payment record is written leaves it Success", async () => {
+    const me = await createUser();
+    const placed = await placeOrder(me);
+    const a = capturedFor(placed);
+    const b = capturedFor(placed);
+    const staleOrder = await Order.findById(placed.order._id);
+    const stalePayment = await paymentOf(placed.order);
+    expect((await markPaid(placed.order._id, a)).outcome).toBe("paid");
+
+    await refundLatePayment(staleOrder, stalePayment, b);
+    const payment = await paymentOf(placed.order);
+    expect(payment.status).toBe("Success");
+    expect(payment.razorpayPaymentId).toBe(a.id);
+    expect((await Order.findById(placed.order._id)).paymentStatus).toBe("Success");
   });
 
   test("a payment that lands after the order was cancelled is refunded", async () => {
@@ -184,6 +266,7 @@ describe("markPaid", () => {
     expect(payment.status).toBe("Refunded");
     expect(payment.razorpayPaymentId).toBe(p.id);
     expect(payment.refundId).toBe(fake.refunds[0].id);
+    expect(payment.refunds.map((r) => r.paymentId)).toEqual([p.id]);
   });
 
   test("the same late payment twice is refunded exactly once", async () => {

@@ -40,6 +40,11 @@ const paymentSchema = new mongoose.Schema(
     refundId:          { type: String, default: null },
     /* Razorpay payment ids already refunded (or being refunded) for this order: stops double refunds */
     refundedPaymentIds: { type: [String], default: [] },
+    /* Every refund issued against this order's Razorpay payments (late payments and extra charges) */
+    refunds: {
+      type: [{ _id: false, paymentId: String, refundId: String, at: Date }],
+      default: [],
+    },
   },
   { timestamps: true }
 );
