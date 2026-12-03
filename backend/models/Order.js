@@ -20,7 +20,10 @@ const orderSchema = new mongoose.Schema(
       state:   { type: String, required: true },
       pincode: { type: String, required: true },
     },
-    paymentMethod:  { type: String, required: true, enum: ["COD", "UPI", "Card", "NetBanking"] },
+    /* New orders are COD or Online; UPI/Card/NetBanking remain for orders placed before Razorpay */
+    paymentMethod:  { type: String, required: true, enum: ["COD", "Online", "UPI", "Card", "NetBanking"] },
+    /* Online orders only: when an unpaid order is auto-cancelled */
+    paymentExpiresAt: { type: Date, default: null, index: true },
     paymentStatus:  {
       type: String,
       default: "Pending",

@@ -7,10 +7,13 @@ const { adminOnly, authenticate }       = require("../middleware/auth");
 const { canAccess, requireSelfOrAdmin } = require("../middleware/owner");
 const { isObjectId }                    = require("../utils/ids");
 const { discountFor }                   = require("../utils/pricing");
+const { restoreCart }                   = require("../utils/cart");
+const { ONLINE_PAYMENT_WINDOW_MS }      = require("../config/payments");
 
 const router = express.Router();
 
-const PAYMENT_METHODS = Order.schema.path("paymentMethod").enumValues;
+/* UPI/Card/NetBanking stay in the schema for old orders; new orders are COD or Razorpay (Online) */
+const NEW_ORDER_METHODS = ["COD", "Online"];
 const ADDRESS_FIELDS  = ["name", "phone", "street", "city", "state", "pincode"];
 const ADDRESS_MAX_LEN = 200;
 const PINCODE_RE      = /^\d{6}$/;
@@ -19,34 +22,6 @@ const PHONE_RE        = /^[0-9+\-\s]{7,15}$/;
 /* Owners may cancel only before the order ships (statuses ahead of "Shipped") */
 const STATUSES        = Order.schema.path("status").enumValues;
 const CANCELLABLE     = STATUSES.slice(0, STATUSES.indexOf("Shipped"));
-
-/* ── Restore a claimed cart ──
-   Merges into any cart the user created meanwhile: the newer cart's quantities win on
-   overlap, the coupon is carried over only if the newer cart has none, and retries are
-   bounded (a cart that vanishes mid-merge is re-created). Never throws. */
-async function restoreCart(snapshot) {
-  if (!snapshot.items.length) return;
-  try {
-    for (let attempt = 0; attempt < 3; attempt++) {
-      try {
-        await Cart.create(snapshot);
-        return;
-      } catch (err) {
-        if (err.code !== 11000) throw err;
-      }
-      for (const item of snapshot.items) {
-        await Cart.updateOne({ user: snapshot.user, "items.product": { $ne: item.product } }, { $push: { items: item } });
-      }
-      if (snapshot.coupon) {
-        await Cart.updateOne({ user: snapshot.user, coupon: { $in: [null, ""] } }, { $set: { coupon: snapshot.coupon } });
-      }
-      if (await Cart.exists({ user: snapshot.user })) return;
-    }
-    console.error("restoreCart: gave up for user", snapshot.user);
-  } catch (err) {
-    console.error("restoreCart failed:", err);
-  }
-}
 
 /* Owner-or-admin lookup; foreign or malformed ids look like missing ones (no id probing) */
 async function findAccessibleOrder(req, buildQuery) {
@@ -67,8 +42,8 @@ router.post("/", authenticate, async (req, res) => {
     if (!shippingAddress || typeof shippingAddress !== "object" || Array.isArray(shippingAddress)) {
       return res.status(400).json({ success: false, message: "shippingAddress is required" });
     }
-    if (!PAYMENT_METHODS.includes(paymentMethod)) {
-      return res.status(400).json({ success: false, message: `paymentMethod must be one of: ${PAYMENT_METHODS.join(", ")}` });
+    if (!NEW_ORDER_METHODS.includes(paymentMethod)) {
+      return res.status(400).json({ success: false, message: `paymentMethod must be one of: ${NEW_ORDER_METHODS.join(", ")}` });
     }
     const missing = ADDRESS_FIELDS.filter((f) => typeof shippingAddress[f] !== "string" || !shippingAddress[f].trim());
     if (missing.length) {
@@ -128,20 +103,21 @@ router.post("/", authenticate, async (req, res) => {
         totalPrice,
         coupon:          cart.coupon || null,
         status:          "Pending",
-        paymentStatus:   paymentMethod === "COD" ? "Pending" : "Success",
+        /* Online orders are paid only once Razorpay confirms (services/orderPayments.js) */
+        paymentStatus:   "Pending",
+        paymentExpiresAt: paymentMethod === "Online" ? new Date(Date.now() + ONLINE_PAYMENT_WINDOW_MS) : null,
       });
 
-      /* Simulated gateway: COD stays Pending, everything else succeeds instantly */
-      const transactionId = "TXN" + Date.now() + Math.floor(Math.random() * 1000);
       await Payment.create({
         user:           userId,
         order:          order._id,
         paymentMethod,
         amount:         totalPrice,
-        status:         paymentMethod === "COD" ? "Pending" : "Success",
-        transactionId,
+        status:         "Pending",
+        provider:       paymentMethod === "Online" ? "razorpay" : null,
+        transactionId:  null,
         billingAddress: address,
-        paidAt:         paymentMethod === "COD" ? null : new Date(),
+        paidAt:         null,
       });
     } catch (err) {
       if (order) await Order.findByIdAndDelete(order._id).catch(() => {});
@@ -210,7 +186,8 @@ const updateStatus = async (req, res) => {
     order.status = status;
     if (status === "Delivered") {
       order.deliveredAt   = new Date();
-      order.paymentStatus = "Success";
+      /* COD is collected on delivery; an Online order is paid only when Razorpay confirms it */
+      if (order.paymentMethod !== "Online") order.paymentStatus = "Success";
     }
     if (status === "Cancelled") {
       order.cancelledAt   = new Date();
@@ -241,6 +218,10 @@ const cancelOrder = async (req, res) => {
     }
     if (req.user.role !== "admin" && !CANCELLABLE.includes(order.status)) {
       return res.status(400).json({ success: false, message: "This order can no longer be cancelled" });
+    }
+    /* Refund-on-cancel is not built yet: a paid online order is cancelled by support */
+    if (order.paymentMethod === "Online" && order.paymentStatus === "Success" && req.user.role !== "admin") {
+      return res.status(400).json({ success: false, message: "Contact support to cancel a paid order" });
     }
     order.status = "Cancelled";
     order.cancelledAt = new Date();

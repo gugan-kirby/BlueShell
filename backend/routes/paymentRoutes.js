@@ -65,6 +65,9 @@ router.post("/", authenticate, async (req, res) => {
     if (!PAYMENT_METHODS.includes(paymentMethod)) {
       return res.status(400).json({ success: false, message: `paymentMethod must be one of: ${PAYMENT_METHODS.join(", ")}` });
     }
+    if (paymentMethod === "Online") {
+      return res.status(400).json({ success: false, message: "Online payments are confirmed by Razorpay" });
+    }
 
     const order = await Order.findById(orderId);
     if (!order || !canAccess(req.user, order.user)) {

@@ -4,7 +4,7 @@ const paymentSchema = new mongoose.Schema(
   {
     user:          { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
     order:         { type: mongoose.Schema.Types.ObjectId, ref: "Order", required: true },
-    paymentMethod: { type: String, required: true, enum: ["COD", "UPI", "Card", "NetBanking", "Wallet"] },
+    paymentMethod: { type: String, required: true, enum: ["COD", "Online", "UPI", "Card", "NetBanking", "Wallet"] },
     amount:        { type: Number, required: true },
     currency:      { type: String, default: "INR" },
     status: {
@@ -28,8 +28,21 @@ const paymentSchema = new mongoose.Schema(
       pincode: { type: String },
     },
     paidAt: { type: Date },
+
+    /* ── Razorpay (Online orders) ──
+       The two Razorpay ids default to undefined, not null: the sparse unique indexes
+       below skip documents where the field is absent, but would collide on null. */
+    provider:          { type: String, enum: ["razorpay", null], default: null },
+    razorpayOrderId:   { type: String, default: undefined },
+    razorpayPaymentId: { type: String, default: undefined },
+    method:            { type: String, default: null },   /* method Razorpay reports: upi, card, netbanking, wallet */
+    failureReason:     { type: String, default: null },
+    refundId:          { type: String, default: null },
   },
   { timestamps: true }
 );
+
+paymentSchema.index({ razorpayOrderId: 1 },   { unique: true, sparse: true });
+paymentSchema.index({ razorpayPaymentId: 1 }, { unique: true, sparse: true });
 
 module.exports = mongoose.model("Payment", paymentSchema);
