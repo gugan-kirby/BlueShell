@@ -30,7 +30,7 @@ async function handleContactSubmit(e) {
       msgEl.innerHTML = alertHTML("Thanks for reaching out! We'll get back to you within 24 hours.", "success");
       document.getElementById("contact-form").reset();
     } else {
-      msgEl.innerHTML = alertHTML("Failed to send message. Please try again.", "error");
+      msgEl.innerHTML = alertHTML(apiErrorMessage("Failed to send message. Please try again."), "error");
     }
   } else {
     await new Promise((r) => setTimeout(r, 1200));

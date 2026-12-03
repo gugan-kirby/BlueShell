@@ -111,7 +111,7 @@ async function applyCoupon() {
       toast("Coupon applied");
       return;
     }
-    if (msgEl) msgEl.innerHTML = alertHTML("Failed to apply coupon.", "error");
+    if (msgEl) msgEl.innerHTML = alertHTML(apiErrorMessage("Failed to apply coupon."), "error");
     return;
   }
 
@@ -307,7 +307,7 @@ async function processPayment() {
       console.log("[Payment] Order created:", orderResult);
 
       if (!orderResult || orderResult.message) {
-        const errMsg = orderResult?.message || "Order creation failed";
+        const errMsg = orderResult?.message || apiErrorMessage("Order creation failed");
         console.error("[Payment] Order failed:", errMsg);
         if (modal) modal.classList.add("hidden");
         toast("Order failed: " + errMsg, "error");
@@ -525,10 +525,10 @@ async function handleLogin(e) {
   btn.disabled = false;
   btn.textContent = "Sign In";
 
-  if (!data) { msgEl.innerHTML = alertHTML("Login failed. Please try again.", "error"); return; }
+  if (!data) { msgEl.innerHTML = alertHTML(apiErrorMessage("Login failed. Please try again."), "error"); return; }
   if (!data.user) { msgEl.innerHTML = alertHTML(data.message || "Invalid email or password", "error"); return; }
 
-  /* No token — the validated user object is stored locally only */
+  /* Session token + user saved by apiLogin() */
   toast("Signed in successfully!");
   renderUserChip();
   await syncCartFromAPI();
@@ -562,10 +562,10 @@ async function handleRegister(e) {
   btn.disabled = false;
   btn.textContent = "Create Account";
 
-  if (!data) { msgEl.innerHTML = alertHTML("Registration failed. Please try again.", "error"); return; }
+  if (!data) { msgEl.innerHTML = alertHTML(apiErrorMessage("Registration failed. Please try again."), "error"); return; }
   if (!data.user) { msgEl.innerHTML = alertHTML(data.message || "Registration failed", "error"); return; }
 
-  /* User object stored locally — no token involved */
+  /* Session token + user saved by apiRegister() */
   toast("Account created! Welcome to BlueShell.");
   renderUserChip();
   updateSidebarAuth();
@@ -573,15 +573,14 @@ async function handleRegister(e) {
   showTab("cart");
 }
 
+/* Called by apiFetch when the server rejects the stored token */
+function onSessionExpired() {
+  toast("Your session has expired. Please sign in again.", "error");
+  showTab("login");
+}
+
 function handleLogout() {
-  apiLogout();
-  cart = []; wishlist = []; orders = []; appliedCoupon = null;
-  saveJSON(STORAGE.cart, cart);
-  saveJSON(STORAGE.wishlist, wishlist);
-  saveJSON(STORAGE.orders, orders);
-  saveJSON(STORAGE.coupon, null);
-  updateCartCount();
-  updateWishlistCount();
+  apiLogout(); /* clears the session and the user's cart, wishlist, orders and coupon */
   renderUserChip();
   updateSidebarAuth();
   toast("Logged out", "info");
@@ -623,7 +622,7 @@ async function saveProfile() {
     msgEl.innerHTML = alertHTML("Profile updated!", "success");
     loadProfile();
   } else {
-    msgEl.innerHTML = alertHTML("Failed to update profile.", "error");
+    msgEl.innerHTML = alertHTML(apiErrorMessage("Failed to update profile."), "error");
   }
 }
 

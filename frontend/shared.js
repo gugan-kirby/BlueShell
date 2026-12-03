@@ -8,44 +8,99 @@
    Set USE_API = true once the backend is running.
    Set USE_API = false to use the hardcoded fallback data.
 --------------------------------------------------------- */
-const API_BASE = "http://localhost:5000/api";
-const USE_API  = true;
+const API_BASE  = "http://localhost:5000/api";
+const USE_API   = true;
+const TOKEN_KEY = "blueshell_token";
+const USER_KEY  = "blueshell_user";
 
-/* Fetch wrapper — open endpoints; no credentials travel after login.
-   Unwraps the backend's { success, message, data } envelope automatically. */
-async function apiFetch(path, options = {}) {
+/* ── Session (JWT issued by the server on login/register) ── */
+function authToken() {
+  try { return localStorage.getItem(TOKEN_KEY); } catch { return null; }
+}
+function saveSession(res) {
+  if (res?.user && res?.token) {
+    saveJSON(USER_KEY, res.user);
+    try { localStorage.setItem(TOKEN_KEY, res.token); } catch (e) { /* unavailable */ }
+  }
+}
+/* Drop everything tied to the signed-in user, so a guest never sees their orders, cart or wishlist */
+function resetUserState() {
+  cart = []; wishlist = []; orders = []; appliedCoupon = null;
+  saveJSON(STORAGE.cart,     cart);
+  saveJSON(STORAGE.wishlist, wishlist);
+  saveJSON(STORAGE.orders,   orders);
+  saveJSON(STORAGE.coupon,   null);
+  if (typeof updateCartCount === "function")     updateCartCount();
+  if (typeof updateWishlistCount === "function") updateWishlistCount();
+}
+function clearSession() {
+  try {
+    localStorage.removeItem(USER_KEY);
+    localStorage.removeItem(TOKEN_KEY);
+  } catch (e) { /* unavailable */ }
+  resetUserState();
+}
+
+/* Last API failure, for showing the server's message to the user.
+   Read immediately after the awaited call, before any other await. */
+let lastApiError = null;
+function apiErrorMessage(fallback) {
+  return lastApiError?.message || fallback;
+}
+
+/* Fetch wrapper — attaches the session token when signed in and unwraps
+   the backend's { success, message, data } envelope. Returns null on failure;
+   read apiErrorMessage() for the reason. Pass { auth: false } for calls that
+   must not carry (or clear) the session, such as login and register. */
+async function apiFetch(path, { auth = true, ...options } = {}) {
+  lastApiError = null;
+  const token = auth ? authToken() : null;
   try {
     const headers = { "Content-Type": "application/json" };
-    const res     = await fetch(`${API_BASE}${path}`, { ...options, headers: { ...headers, ...options.headers } });
-    const body    = await res.json();
-    if (!res.ok) throw new Error(body.message || "API error");
+    if (token) headers.Authorization = `Bearer ${token}`;
+    const res  = await fetch(`${API_BASE}${path}`, { ...options, headers: { ...headers, ...options.headers } });
+    const body = await res.json().catch(() => ({}));
+    /* Expired or revoked session: fall back to guest (only if it is still the session that was sent) */
+    if (res.status === 401 && token && authToken() === token) {
+      clearSession();
+      if (typeof renderUserChip === "function") renderUserChip();
+      if (typeof updateSidebarAuth === "function") updateSidebarAuth();
+      if (typeof onSessionExpired === "function") onSessionExpired();
+    }
+    if (!res.ok) {
+      lastApiError = { status: res.status, message: body?.message || "Something went wrong. Please try again." };
+      return null;
+    }
     return body && typeof body === "object" && "data" in body ? body.data : body;
   } catch (err) {
+    lastApiError = { status: 0, message: "Can't reach the server. Please check your connection." };
     console.warn(`API call failed (${path}):`, err.message);
     return null;
   }
 }
 
-/* ─── Auth helpers — simple credential validation, zero tokens ── */
+/* ── Auth helpers ── */
 async function apiRegister(name, email, password, phone) {
-  const res = await apiFetch("/auth/register", { method: "POST", body: JSON.stringify({ name, email, password, phone }) });
-  if (res?.user) saveJSON("blueshell_user", res.user);
+  const res = await apiFetch("/auth/register", { auth: false, method: "POST", body: JSON.stringify({ name, email, password, phone }) });
+  saveSession(res);
   return res;
 }
 async function apiLogin(email, password) {
-  const res = await apiFetch("/auth/login", { method: "POST", body: JSON.stringify({ email, password }) });
-  if (res?.user) saveJSON("blueshell_user", res.user);
+  const res = await apiFetch("/auth/login", { auth: false, method: "POST", body: JSON.stringify({ email, password }) });
+  saveSession(res);
   return res;
 }
 function currentUser() {
-  return loadJSON("blueshell_user", null);
+  return authToken() ? loadJSON(USER_KEY, null) : null;
 }
 function isLoggedIn() {
   return !!currentUser();
 }
-function apiLogout() {
-  localStorage.removeItem("blueshell_user");
-  apiFetch("/auth/logout", { method: "POST" });
+async function apiLogout() {
+  /* apiFetch reads the token synchronously, so it must be called before clearSession() */
+  const p = apiFetch("/auth/logout", { method: "POST" });
+  clearSession();
+  await p;
 }
 
 /* ─── Simple identifier for cart/wishlist (user id or generated guest id) ── */
@@ -83,7 +138,7 @@ async function apiApplyCoupon(code)                    { return await apiFetch("
 
 /* ─── Order helpers ────────────────────────────────────── */
 async function apiCreateOrder(shippingAddress, paymentMethod) {
-  return await apiFetch("/orders", { method: "POST", body: JSON.stringify({ userId: currentUser()?._id, shippingAddress, paymentMethod }) });
+  return await apiFetch("/orders", { method: "POST", body: JSON.stringify({ shippingAddress, paymentMethod }) });
 }
 async function apiGetMyOrders() {
   const u = currentUser();
@@ -104,16 +159,15 @@ async function apiGetStoreCategories(){ return await apiFetch("/categories"); }
 
 /* ─── Contact helpers ──────────────────────────────────── */
 async function apiSendContact(name, email, subject, message) {
-  return await apiFetch("/contact", { method: "POST", body: JSON.stringify({ name, email, subject, message, userId: currentUser()?._id }) });
+  return await apiFetch("/contact", { method: "POST", body: JSON.stringify({ name, email, subject, message }) });
 }
 
 /* ─── Profile helpers ──────────────────────────────────── */
 async function apiGetProfile() {
-  const u = currentUser();
-  return u ? await apiFetch(`/auth/profile?userId=${u._id}`) : null;
+  return isLoggedIn() ? await apiFetch("/auth/profile") : null;
 }
 async function apiUpdateProfile(data) {
-  return await apiFetch("/auth/profile", { method: "PUT", body: JSON.stringify({ ...data, userId: currentUser()?._id }) });
+  return await apiFetch("/auth/profile", { method: "PUT", body: JSON.stringify(data) });
 }
 
 /* ─── Payment helpers ──────────────────────────────────── */
@@ -245,7 +299,7 @@ const STORAGE = {
   cart:     "blueshell_cart",
   wishlist: "blueshell_wishlist",
   orders:   "blueshell_orders",
-  user:     "blueshell_user",
+  user:     USER_KEY,
   coupon:   "blueshell_coupon",
 };
 
@@ -365,7 +419,9 @@ function toast(message, type = "success") {
   const colors = { success: "bg-emerald-600", error: "bg-red-600", info: "bg-slate-800" };
   const el = document.createElement("div");
   el.className = `${colors[type]} text-white px-4 py-3 rounded-xl shadow-lg text-sm font-medium flex items-center gap-2 animate-[fadeIn_.25s_ease]`;
-  el.innerHTML = `<span>${message}</span>`;
+  const span = document.createElement("span");
+  span.textContent = message; /* plain text: server messages are never parsed as HTML */
+  el.appendChild(span);
   container.appendChild(el);
   setTimeout(() => {
     el.classList.add("opacity-0", "-translate-y-2");
@@ -384,7 +440,7 @@ function emptyStateHTML(title, sub, action) {
 }
 function alertHTML(text, type) {
   const styles = { success: "bg-emerald-50 text-emerald-700 border-emerald-200", error: "bg-red-50 text-red-600 border-red-200" };
-  return `<div class="text-xs font-medium border ${styles[type]} rounded-lg px-3 py-2 mt-2">${text}</div>`;
+  return `<div class="text-xs font-medium border ${styles[type]} rounded-lg px-3 py-2 mt-2">${esc(text)}</div>`;
 }
 
 /* ---------------------------------------------------------
@@ -706,6 +762,7 @@ function renderUserChip() {
     }
   } else {
     link.innerHTML = `${icon}<span>Guest User</span>`;
+    document.getElementById("nav-admin-link")?.remove();
   }
 }
 

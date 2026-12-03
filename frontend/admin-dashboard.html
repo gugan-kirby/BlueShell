@@ -249,15 +249,18 @@
 <script>
 /* =============================================================
    admin-dashboard.js — BlueShell Super Admin panel
-   Login gate: client-side check of the stored user object.
-   No JWT anywhere — the login page simply validated credentials.
+   This redirect is UX only. Every admin API route is enforced
+   server-side (authenticate + requireAdmin).
 ============================================================= */
 const user = currentUser();
 
-/* ── Gate: must be logged in as admin ── */
+/* ── Gate: must be signed in as admin ── */
 if (!user || user.role !== "admin") {
-  window.location.href = "account.html";
+  location.replace("account.html");
 }
+
+/* Called by apiFetch when the server rejects the stored token */
+function onSessionExpired() { location.replace("account.html"); }
 
 /* ── State ── */
 const state = {
@@ -517,7 +520,7 @@ async function saveProduct(e) {
   const res = editingId
     ? await apiFetch(`/products/${editingId}`, { method: "PUT", body: JSON.stringify(body) })
     : await apiFetch("/products", { method: "POST", body: JSON.stringify(body) });
-  if (!res) return toast("Failed to save product", "error");
+  if (!res) return toast(apiErrorMessage("Failed to save product"), "error");
   closeModal();
   toast(res.message || "Saved");
   loadProducts();
@@ -814,7 +817,7 @@ async function saveSettings(e) {
   const res = await apiFetch("/settings", { method: "PUT", body: JSON.stringify(body) });
   const msg = document.getElementById("settings-message");
   if (res) { msg.textContent = "✔ Saved!"; msg.className = "ml-3 text-sm font-semibold text-emerald-600"; toast("Settings saved"); }
-  else { msg.textContent = "✕ Save failed"; msg.className = "ml-3 text-sm font-semibold text-red-500"; }
+  else { msg.textContent = "✕ " + apiErrorMessage("Save failed"); msg.className = "ml-3 text-sm font-semibold text-red-500"; }
   setTimeout(() => msg.textContent = "", 2500);
 }
 
@@ -843,7 +846,7 @@ document.body.addEventListener("click", async (e) => {
   if (delProd) {
     askConfirm("Delete product?", "This permanently removes the product.", async () => {
       const r = await apiFetch(`/products/${delProd.dataset.delProduct}`, { method: "DELETE" });
-      if (r) { toast(r.message); loadProducts(); } else toast("Delete failed", "error");
+      if (r) { toast(r.message); loadProducts(); } else toast(apiErrorMessage("Delete failed"), "error");
     });
     return;
   }
@@ -860,7 +863,7 @@ document.body.addEventListener("click", async (e) => {
   if (delOrder) {
     askConfirm("Delete order?", "The order and its payment records are permanently removed.", async () => {
       const r = await apiFetch(`/orders/${delOrder.dataset.delOrder}`, { method: "DELETE" });
-      if (r) { toast(r.message); loadOrders(); } else toast("Delete failed", "error");
+      if (r) { toast(r.message); loadOrders(); } else toast(apiErrorMessage("Delete failed"), "error");
     });
     return;
   }
@@ -870,7 +873,7 @@ document.body.addEventListener("click", async (e) => {
   if (delCust) {
     askConfirm("Delete customer?", "This removes the customer account permanently.", async () => {
       const r = await apiFetch(`/customers/${delCust.dataset.delCustomer}`, { method: "DELETE" });
-      if (r) { toast(r.message); loadCustomers(); } else toast("Delete failed", "error");
+      if (r) { toast(r.message); loadCustomers(); } else toast(apiErrorMessage("Delete failed"), "error");
     });
     return;
   }
@@ -912,14 +915,14 @@ document.body.addEventListener("click", async (e) => {
   if (toggleCat) {
     const c = state.categories.find((x) => x._id === toggleCat.dataset.toggleCategory);
     const r = await apiFetch(`/categories/${c._id}`, { method: "PATCH", body: JSON.stringify({ status: c.status === "Active" ? "Disabled" : "Active" }) });
-    if (r) { toast(r.message); loadCategories(); } else toast("Update failed", "error");
+    if (r) { toast(r.message); loadCategories(); } else toast(apiErrorMessage("Update failed"), "error");
     return;
   }
   const delCat = e.target.closest("[data-del-category]");
   if (delCat) {
     askConfirm("Delete category?", "This removes the category permanently.", async () => {
       const r = await apiFetch(`/categories/${delCat.dataset.delCategory}`, { method: "DELETE" });
-      if (r) { toast(r.message); loadCategories(); } else toast("Delete failed", "error");
+      if (r) { toast(r.message); loadCategories(); } else toast(apiErrorMessage("Delete failed"), "error");
     });
     return;
   }
@@ -938,14 +941,14 @@ document.body.addEventListener("click", async (e) => {
   if (toggleBan) {
     const b = state.banners.find((x) => x._id === toggleBan.dataset.toggleBanner);
     const r = await apiFetch(`/banners/${b._id}`, { method: "PATCH", body: JSON.stringify({ status: b.status === "Active" ? "Disabled" : "Active" }) });
-    if (r) { toast(r.message); loadBanners(); } else toast("Update failed", "error");
+    if (r) { toast(r.message); loadBanners(); } else toast(apiErrorMessage("Update failed"), "error");
     return;
   }
   const delBan = e.target.closest("[data-del-banner]");
   if (delBan) {
     askConfirm("Delete banner?", "It will disappear from the homepage slider immediately.", async () => {
       const r = await apiFetch(`/banners/${delBan.dataset.delBanner}`, { method: "DELETE" });
-      if (r) { toast(r.message); loadBanners(); } else toast("Delete failed", "error");
+      if (r) { toast(r.message); loadBanners(); } else toast(apiErrorMessage("Delete failed"), "error");
     });
     return;
   }
@@ -954,7 +957,7 @@ document.body.addEventListener("click", async (e) => {
   const verifyPay = e.target.closest("[data-verify-payment]");
   if (verifyPay) {
     const r = await apiFetch(`/payments/${verifyPay.dataset.verifyPayment}/verify`, { method: "PATCH" });
-    if (r) { toast(r.message); loadPayments(); } else toast("Verify failed", "error");
+    if (r) { toast(r.message); loadPayments(); } else toast(apiErrorMessage("Verify failed"), "error");
     return;
   }
 });
@@ -964,13 +967,13 @@ document.body.addEventListener("change", async (e) => {
   const os = e.target.closest("[data-order-status]");
   if (os) {
     const r = await apiFetch(`/orders/${os.dataset.orderStatus}/status`, { method: "PATCH", body: JSON.stringify({ status: os.value }) });
-    if (r) { toast(r.message); loadOrders(); } else toast("Update failed", "error");
+    if (r) { toast(r.message); loadOrders(); } else toast(apiErrorMessage("Update failed"), "error");
     return;
   }
   const ps = e.target.closest("[data-payment-status]");
   if (ps) {
     const r = await apiFetch(`/payments/${ps.dataset.paymentStatus}/status`, { method: "PATCH", body: JSON.stringify({ status: ps.value }) });
-    if (r) { toast(r.message); loadPayments(); } else toast("Update failed", "error");
+    if (r) { toast(r.message); loadPayments(); } else toast(apiErrorMessage("Update failed"), "error");
   }
 });
 
@@ -1001,7 +1004,7 @@ async function saveCategory(e) {
   const res = editingId
     ? await apiFetch(`/categories/${editingId}`, { method: "PUT", body: JSON.stringify(body) })
     : await apiFetch("/categories", { method: "POST", body: JSON.stringify(body) });
-  if (!res) return toast("Failed to save category", "error");
+  if (!res) return toast(apiErrorMessage("Failed to save category"), "error");
   closeModal(); toast(res.message || "Saved"); loadCategories();
 }
 async function saveBanner(e) {
@@ -1011,7 +1014,7 @@ async function saveBanner(e) {
   const res = editingId
     ? await apiFetch(`/banners/${editingId}`, { method: "PUT", body: JSON.stringify(body) })
     : await apiFetch("/banners", { method: "POST", body: JSON.stringify(body) });
-  if (!res) return toast("Failed to save banner", "error");
+  if (!res) return toast(apiErrorMessage("Failed to save banner"), "error");
   closeModal(); toast(res.message || "Saved"); loadBanners();
 }
 
@@ -1029,7 +1032,7 @@ document.getElementById("admin-modal").addEventListener("click", (e) => { if (e.
 /* Logout */
 document.getElementById("logout-btn").addEventListener("click", () => {
   askConfirm("Log out?", "You will be returned to the store sign-in page.", async () => {
-    apiLogout();
+    await apiLogout();
     window.location.href = "account.html";
   }, "Log Out");
 });
