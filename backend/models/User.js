@@ -29,21 +29,29 @@ userSchema.set("toJSON", {
   },
 });
 
-/* ── Passwords change only via save(): hashing + tokenVersion bump live in pre-save ──
-   Rejects pipeline updates and any top-level / $set / $setOnInsert / $unset / $rename
-   mention of password. Replace queries are covered too.
-   best-effort guard; never write passwords except via save() */
-userSchema.pre(
-  ["findOneAndUpdate", "updateOne", "updateMany", "replaceOne", "findOneAndReplace"],
-  function () {
-    const update = this.getUpdate() || {};
-    const touchesPassword =
-      Array.isArray(update) ||
-      "password" in update ||
-      ["$set", "$setOnInsert", "$unset", "$rename"].some((op) => update[op] && "password" in update[op]);
-    if (touchesPassword) throw new Error("Use save() to change passwords");
-  }
-);
+/* ── Passwords change only via save() ── */
+/* Hashing and the tokenVersion bump live in pre-save. Update queries that touch
+   password, and whole-document replaces, are rejected. Best-effort guard: never
+   write passwords except via save(). */
+const mentionsPassword = ([key, value]) =>
+  key === "password" ||
+  (key.startsWith("$") && value && typeof value === "object" &&
+    ("password" in value || (key === "$rename" && Object.values(value).includes("password"))));
+
+userSchema.pre(["findOneAndUpdate", "updateOne", "updateMany"], function () {
+  if (this.getOptions().upsert) throw new Error("Upserts are not allowed on User");
+  const update = this.getUpdate() || {};
+  if (Array.isArray(update)) throw new Error("Pipeline updates are not allowed on User");
+  if (Object.entries(update).some(mentionsPassword)) throw new Error("Use save() to change passwords");
+});
+
+userSchema.pre(["replaceOne", "findOneAndReplace"], function () {
+  throw new Error("Replacing User documents is not allowed; use save()");
+});
+
+userSchema.pre("insertMany", function () {
+  throw new Error("insertMany is not allowed on User; use create()");
+});
 
 /* Passwords are ALWAYS hashed — never stored in plain text */
 userSchema.pre("save", async function (next) {

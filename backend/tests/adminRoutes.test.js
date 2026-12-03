@@ -53,6 +53,7 @@ describe.each(ADMIN_ROUTES)("%s %s", (method, path) => {
     const { token } = await createAdmin();
     const res = await request(app)[method](path).set(auth(token));
     expect([401, 403]).not.toContain(res.status);
+    expect(res.body.message ?? "").not.toMatch(/^Route .* not found$/);
   });
 });
 
