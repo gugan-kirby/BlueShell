@@ -1,10 +1,25 @@
-const express       = require("express");
-const Cart          = require("../models/Cart");
-const Product       = require("../models/Product");
-const { adminOnly } = require("../middleware/auth");
+const express                     = require("express");
+const Cart                        = require("../models/Cart");
+const Product                     = require("../models/Product");
+const { adminOnly, optionalAuth } = require("../middleware/auth");
+const { ownerFrom }               = require("../middleware/owner");
+const { isObjectId }              = require("../utils/ids");
 
 const router  = express.Router();
 const COUPONS = { BLUESHELL10: 0.10, WELCOME20: 0.20, SAVE500: 500 };
+
+const fromParam = ownerFrom((req) => req.params.userId);
+const fromBody  = ownerFrom((req) => req.body?.userId);
+const fromQuery = ownerFrom((req) => req.query.userId || req.body?.userId);
+
+const MAX_QTY = 99;
+
+/* Accept only whole numbers given as a number or a digit string */
+function parseQty(value) {
+  if (typeof value === "number" && Number.isInteger(value)) return value;
+  if (typeof value === "string" && /^\d+$/.test(value)) return Number(value);
+  return NaN;
+}
 
 /* Shared totals helper */
 function computeTotals(cart) {
@@ -36,9 +51,9 @@ router.get("/", ...adminOnly, async (req, res) => {
 /* ══════════════════════════════════════════════════════════
    GET /api/cart/:userId — one user's cart with totals
 ══════════════════════════════════════════════════════════ */
-router.get("/:userId", async (req, res) => {
+router.get("/:userId", optionalAuth, fromParam, async (req, res) => {
   try {
-    let cart = await Cart.findOne({ user: req.params.userId }).populate("items.product", "name image price stock category");
+    let cart = await Cart.findOne({ user: req.ownerId }).populate("items.product", "name image price stock category");
     if (!cart) {
       return res.json({
         success: true,
@@ -55,27 +70,34 @@ router.get("/:userId", async (req, res) => {
 /* ══════════════════════════════════════════════════════════
    POST /api/cart — add item   Body: { userId, productId, quantity }
 ══════════════════════════════════════════════════════════ */
-router.post("/", async (req, res) => {
+router.post("/", optionalAuth, fromBody, async (req, res) => {
   try {
-    const { userId, productId, quantity = 1 } = req.body;
-    if (!userId || !productId) {
-      return res.status(400).json({ success: false, message: "userId and productId are required" });
+    const { productId, quantity = 1 } = req.body;
+    if (!isObjectId(productId)) {
+      return res.status(400).json({ success: false, message: "Invalid productId" });
+    }
+    const qty = parseQty(quantity);
+    if (!(qty >= 1 && qty <= MAX_QTY)) {
+      return res.status(400).json({ success: false, message: "Quantity must be a whole number between 1 and 99" });
     }
     const product = await Product.findById(productId);
     if (!product) return res.status(404).json({ success: false, message: "Product not found" });
 
-    let cart = await Cart.findOne({ user: userId });
-    if (!cart) cart = new Cart({ user: userId, items: [] });
+    let cart = await Cart.findOne({ user: req.ownerId });
+    if (!cart) cart = new Cart({ user: req.ownerId, items: [] });
 
     const idx = cart.items.findIndex((i) => i.product.toString() === productId);
     if (idx > -1) {
-      cart.items[idx].quantity += Number(quantity);
+      if (cart.items[idx].quantity + qty > MAX_QTY) {
+        return res.status(400).json({ success: false, message: "Maximum 99 per item" });
+      }
+      cart.items[idx].quantity += qty;
     } else {
-      cart.items.push({ product: productId, quantity: Number(quantity), price: product.price });
+      cart.items.push({ product: productId, quantity: qty, price: product.price });
     }
     await cart.save();
 
-    cart = await Cart.findOne({ user: userId }).populate("items.product", "name image price stock category");
+    cart = await Cart.findOne({ user: req.ownerId }).populate("items.product", "name image price stock category");
     res.status(201).json({ success: true, message: "Item added to cart", data: computeTotals(cart) });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
@@ -88,43 +110,42 @@ router.post("/", async (req, res) => {
 ══════════════════════════════════════════════════════════ */
 const updateCartItem = async (req, res) => {
   try {
-    const { quantity } = req.body;
-    const cart = await Cart.findOne({ user: req.params.userId });
+    const qty = parseQty(req.body.quantity);
+    if (qty !== 0 && !(qty >= 1 && qty <= MAX_QTY)) {
+      return res.status(400).json({ success: false, message: "Quantity must be a whole number between 0 and 99" });
+    }
+    const cart = await Cart.findOne({ user: req.ownerId });
     if (!cart) return res.status(404).json({ success: false, message: "Cart not found" });
 
     const idx = cart.items.findIndex((i) => i.product.toString() === req.params.productId);
     if (idx === -1) return res.status(404).json({ success: false, message: "Item not in cart" });
 
-    if (Number(quantity) <= 0) {
+    if (qty === 0) {
       cart.items.splice(idx, 1);
     } else {
-      cart.items[idx].quantity = Number(quantity);
+      cart.items[idx].quantity = qty;
     }
     await cart.save();
 
-    const fresh = await Cart.findOne({ user: req.params.userId }).populate("items.product", "name image price stock category");
+    const fresh = await Cart.findOne({ user: req.ownerId }).populate("items.product", "name image price stock category");
     res.json({ success: true, message: "Cart updated", data: fresh ? computeTotals(fresh) : computeTotals(cart) });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }
 };
-router.put("/:userId/items/:productId", updateCartItem);
-router.patch("/:userId/items/:productId", updateCartItem);
+router.put("/:userId/items/:productId", optionalAuth, fromParam, updateCartItem);
+router.patch("/:userId/items/:productId", optionalAuth, fromParam, updateCartItem);
 
 /* Legacy-style alias: PUT /api/cart/:productId?userId=... */
-const updateCartItemAlias = async (req, res) => {
-  req.params.userId = req.query.userId || req.body?.userId;
-  return updateCartItem(req, res);
-};
-router.put("/:productId", updateCartItemAlias);
-router.patch("/:productId", updateCartItemAlias);
+router.put("/:productId", optionalAuth, fromQuery, updateCartItem);
+router.patch("/:productId", optionalAuth, fromQuery, updateCartItem);
 
 /* ══════════════════════════════════════════════════════════
    DELETE /api/cart/clear/:userId — clear entire cart
 ══════════════════════════════════════════════════════════ */
-router.delete("/clear/:userId", async (req, res) => {
+router.delete("/clear/:userId", optionalAuth, fromParam, async (req, res) => {
   try {
-    await Cart.findOneAndDelete({ user: req.params.userId });
+    await Cart.findOneAndDelete({ user: req.ownerId });
     res.json({ success: true, message: "Cart cleared" });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
@@ -134,15 +155,15 @@ router.delete("/clear/:userId", async (req, res) => {
 /* ══════════════════════════════════════════════════════════
    DELETE /api/cart/:userId/items/:productId — remove item
 ══════════════════════════════════════════════════════════ */
-router.delete("/:userId/items/:productId", async (req, res) => {
+router.delete("/:userId/items/:productId", optionalAuth, fromParam, async (req, res) => {
   try {
-    const cart = await Cart.findOne({ user: req.params.userId });
+    const cart = await Cart.findOne({ user: req.ownerId });
     if (!cart) return res.status(404).json({ success: false, message: "Cart not found" });
 
     cart.items = cart.items.filter((i) => i.product.toString() !== req.params.productId);
     await cart.save();
 
-    const fresh = await Cart.findOne({ user: req.params.userId }).populate("items.product", "name image price stock category");
+    const fresh = await Cart.findOne({ user: req.ownerId }).populate("items.product", "name image price stock category");
     res.json({ success: true, message: "Item removed from cart", data: fresh ? computeTotals(fresh) : computeTotals(cart) });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
@@ -152,13 +173,13 @@ router.delete("/:userId/items/:productId", async (req, res) => {
 /* ══════════════════════════════════════════════════════════
    POST /api/cart/coupon — apply coupon   Body: { userId, code }
 ══════════════════════════════════════════════════════════ */
-router.post("/coupon", async (req, res) => {
+router.post("/coupon", optionalAuth, fromBody, async (req, res) => {
   try {
-    const { userId, code } = req.body;
+    const { code } = req.body;
     const rule = COUPONS[String(code || "").toUpperCase()];
     if (!rule) return res.status(400).json({ success: false, message: "Invalid coupon code" });
 
-    const cart = await Cart.findOne({ user: userId });
+    const cart = await Cart.findOne({ user: req.ownerId });
     if (!cart) return res.status(404).json({ success: false, message: "Cart not found" });
 
     const subtotal = cart.items.reduce((s, i) => s + i.price * i.quantity, 0);
@@ -179,18 +200,15 @@ router.post("/coupon", async (req, res) => {
 /* ══════════════════════════════════════════════════════════
    DELETE /api/cart/:productId?userId=... — legacy-style alias
 ══════════════════════════════════════════════════════════ */
-router.delete("/:productId", async (req, res) => {
+router.delete("/:productId", optionalAuth, fromQuery, async (req, res) => {
   try {
-    const userId = req.query.userId || req.body?.userId;
-    if (!userId) return res.status(400).json({ success: false, message: "userId is required (query or body)" });
-
-    const cart = await Cart.findOne({ user: userId });
+    const cart = await Cart.findOne({ user: req.ownerId });
     if (!cart) return res.status(404).json({ success: false, message: "Cart not found" });
 
     cart.items = cart.items.filter((i) => i.product.toString() !== req.params.productId);
     await cart.save();
 
-    const fresh = await Cart.findOne({ user: userId }).populate("items.product", "name image price stock category");
+    const fresh = await Cart.findOne({ user: req.ownerId }).populate("items.product", "name image price stock category");
     res.json({ success: true, message: "Item removed from cart", data: fresh ? computeTotals(fresh) : computeTotals(cart) });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });

@@ -6,7 +6,9 @@ const { authenticate, requireAdmin } = require("../middleware/auth");
 /* Routers mounted behind adminOnly in app.js — every route inside is admin */
 const ADMIN_ROUTERS = new Set(["customerRoutes.js", "adminRoutes.js"]);
 
-/* Every non-admin route, with the reason it may be reached without admin */
+/* Every non-admin route, with the reason it may be reached without admin.
+   "public" / "todo:task7": no requirement. "self": needs authenticate.
+   "owner": needs an ownerFrom/requireSelfOrAdmin guard in the route stack. */
 const NOT_ADMIN = {
   /* ── Auth: public entry points, authenticated self profile ── */
   "authRoutes.js POST /register": "public",
@@ -37,19 +39,19 @@ const NOT_ADMIN = {
 
   /* ── Contact: submissions and per-user lookup ── */
   "contactRoutes.js POST /": "public",
-  "contactRoutes.js GET /": "owner",
+  "contactRoutes.js GET /": "todo:task7",
 
   /* ── Orders: per-user ── */
-  "orderRoutes.js POST /": "owner",
-  "orderRoutes.js GET /user/:userId": "owner",
-  "orderRoutes.js GET /:id": "owner",
-  "orderRoutes.js PUT /:id/cancel": "owner",
-  "orderRoutes.js PATCH /:id/cancel": "owner",
+  "orderRoutes.js POST /": "todo:task7",
+  "orderRoutes.js GET /user/:userId": "todo:task7",
+  "orderRoutes.js GET /:id": "todo:task7",
+  "orderRoutes.js PUT /:id/cancel": "todo:task7",
+  "orderRoutes.js PATCH /:id/cancel": "todo:task7",
 
   /* ── Payments: per-user ── */
-  "paymentRoutes.js GET /user/:userId": "owner",
-  "paymentRoutes.js POST /": "owner",
-  "paymentRoutes.js GET /:id": "owner",
+  "paymentRoutes.js GET /user/:userId": "todo:task7",
+  "paymentRoutes.js POST /": "todo:task7",
+  "paymentRoutes.js GET /:id": "todo:task7",
 
   /* ── Products: storefront reads ── */
   "productRoutes.js GET /": "public",
@@ -84,16 +86,25 @@ function routesOf(file) {
       Object.keys(layer.route.methods).map((method) => ({
         key:     `${file} ${method.toUpperCase()} ${layer.route.path}`,
         guarded: layer.route.stack.some((s) => s.handle === requireAdmin),
+        handles: layer.route.stack.map((s) => s.handle),
       }))
     );
 }
 
 const files = fs.readdirSync(path.join(__dirname, "../routes")).filter((f) => f.endsWith(".js") && !ADMIN_ROUTERS.has(f));
 
-test.each(files.flatMap(routesOf).map((r) => [r.key, r.guarded]))(
-  "%s is admin-guarded or explicitly allowlisted",
-  (key, guarded) => {
-    expect(guarded || key in NOT_ADMIN).toBe(true);
+const REQUIRES = {
+  owner: (handles) => handles.some((h) => h.guard === "owner"),
+  self:  (handles) => handles.includes(authenticate),
+};
+
+test.each(files.flatMap(routesOf).map((r) => [r.key, r.guarded, r.handles]))(
+  "%s is admin-guarded or allowlisted with an enforced label",
+  (key, guarded, handles) => {
+    if (guarded) return;
+    expect(key in NOT_ADMIN).toBe(true);
+    const check = REQUIRES[NOT_ADMIN[key]];
+    if (check) expect(check(handles)).toBe(true);
   }
 );
 
