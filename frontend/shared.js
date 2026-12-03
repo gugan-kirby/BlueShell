@@ -390,6 +390,18 @@ async function syncCartFromAPI() {
   } catch (e) { /* ignore */ }
 }
 
+/* Call right after login/register, before syncCartFromAPI(): items added as a guest
+   live only in localStorage, so copy them into the account's server cart
+   (the server adds quantities to any existing lines and caps them). */
+async function mergeGuestCartIntoAccount() {
+  if (!USE_API || !isLoggedIn()) return;
+  const guestItems = cart.filter((c) => c && c.id && Number(c.qty) > 0);
+  for (const item of guestItems) {
+    const result = await apiAddToCart(item.id, Number(item.qty));
+    if (!result || result.message) console.warn("[Cart] Could not move guest item to account:", result?.message);
+  }
+}
+
 async function syncOrdersFromAPI() {
   if (!USE_API || !isLoggedIn()) return;
   try {
