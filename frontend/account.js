@@ -434,6 +434,13 @@ async function processPayment() {
         const errMsg = orderResult?.message || apiErrorMessage("Order creation failed");
         console.error("[Payment] Order failed:", errMsg);
         if (modal) modal.classList.add("hidden");
+        if (errMsg === "Cart is empty") {
+          /* The page showed a stale local cart; reload the real one instead of failing on every retry */
+          await syncCartFromAPI();
+          toast("Your cart was out of date and has been refreshed. Please review it and try again.", "error");
+          showTab("cart");
+          return;
+        }
         toast("Order failed: " + errMsg, "error");
         return;
       }
@@ -634,6 +641,7 @@ async function handleLogin(e) {
   /* Session token + user saved by apiLogin() */
   toast("Signed in successfully!");
   renderUserChip();
+  await mergeGuestCartIntoAccount();
   await syncCartFromAPI();
   await syncOrdersFromAPI();
   await syncWishlistFromAPI();
@@ -671,6 +679,9 @@ async function handleRegister(e) {
   /* Session token + user saved by apiRegister() */
   toast("Account created! Welcome to BlueShell.");
   renderUserChip();
+  await mergeGuestCartIntoAccount();
+  await syncCartFromAPI();
+  await syncWishlistFromAPI();
   updateSidebarAuth();
   loadProfile();
   showTab("cart");
