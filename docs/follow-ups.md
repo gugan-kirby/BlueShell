@@ -9,6 +9,8 @@
   - Product, Category and Banner `image` and `buttonUrl` values against `isSafeUrl` (note it rejects `&amp;` in pasted URLs).
   - Products with no `status` field (`{ status: { $exists: false } }`); backfill to `"Active"` if any exist.
   - Legacy carts with non-integer quantities or quantities over 99.
+- [ ] Regenerate the Razorpay test keys (they were shared in chat), and use fresh live keys and webhook secret in production.
+- [ ] Host the API over HTTPS and register the webhook at `/api/payments/razorpay/webhook` with `RAZORPAY_WEBHOOK_SECRET` set (see docs/payments.md).
 - [ ] Tell users that everyone must sign in again: old sessions without a token are cleared.
 
 ## Known issues / next plan
@@ -28,7 +30,8 @@ Cart, orders and payments
 - Delivery fee and threshold are hardcoded in `orderRoutes.js` as well as stored in Settings.
 - Cart routes do findOne, push, save, which is not atomic; concurrent adds can create duplicate lines.
 - Duplicate payment records: `POST /api/orders` creates a `Payment` and the frontend then calls `POST /api/payments` again. Add a unique index for one payment per order.
-- A cancelled UPI order still shows payment Success (no refund flow); a Delivered COD order leaves the Payment Pending.
+- Legacy cancelled UPI orders still show payment Success; a Delivered COD order leaves the Payment Pending. (Online orders now refund late payments automatically.)
+- Admin "Refunded" on a Razorpay payment only records the status; the refund itself is issued from the Razorpay dashboard.
 - Admin cancel is not atomic.
 
 Frontend and auth

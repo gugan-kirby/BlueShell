@@ -7,10 +7,15 @@ const { adminOnly, authenticate }       = require("../middleware/auth");
 const { canAccess, requireSelfOrAdmin } = require("../middleware/owner");
 const { isObjectId }                    = require("../utils/ids");
 const { discountFor }                   = require("../utils/pricing");
+const { restoreCart }                   = require("../utils/cart");
+const { ONLINE_PAYMENT_WINDOW_MS }      = require("../config/payments");
+const { sendError }                     = require("../utils/http");
+const config                            = require("../config/env");
 
 const router = express.Router();
 
-const PAYMENT_METHODS = Order.schema.path("paymentMethod").enumValues;
+/* UPI/Card/NetBanking stay in the schema for old orders; new orders are COD or Razorpay (Online) */
+const NEW_ORDER_METHODS = ["COD", "Online"];
 const ADDRESS_FIELDS  = ["name", "phone", "street", "city", "state", "pincode"];
 const ADDRESS_MAX_LEN = 200;
 const PINCODE_RE      = /^\d{6}$/;
@@ -19,34 +24,6 @@ const PHONE_RE        = /^[0-9+\-\s]{7,15}$/;
 /* Owners may cancel only before the order ships (statuses ahead of "Shipped") */
 const STATUSES        = Order.schema.path("status").enumValues;
 const CANCELLABLE     = STATUSES.slice(0, STATUSES.indexOf("Shipped"));
-
-/* ── Restore a claimed cart ──
-   Merges into any cart the user created meanwhile: the newer cart's quantities win on
-   overlap, the coupon is carried over only if the newer cart has none, and retries are
-   bounded (a cart that vanishes mid-merge is re-created). Never throws. */
-async function restoreCart(snapshot) {
-  if (!snapshot.items.length) return;
-  try {
-    for (let attempt = 0; attempt < 3; attempt++) {
-      try {
-        await Cart.create(snapshot);
-        return;
-      } catch (err) {
-        if (err.code !== 11000) throw err;
-      }
-      for (const item of snapshot.items) {
-        await Cart.updateOne({ user: snapshot.user, "items.product": { $ne: item.product } }, { $push: { items: item } });
-      }
-      if (snapshot.coupon) {
-        await Cart.updateOne({ user: snapshot.user, coupon: { $in: [null, ""] } }, { $set: { coupon: snapshot.coupon } });
-      }
-      if (await Cart.exists({ user: snapshot.user })) return;
-    }
-    console.error("restoreCart: gave up for user", snapshot.user);
-  } catch (err) {
-    console.error("restoreCart failed:", err);
-  }
-}
 
 /* Owner-or-admin lookup; foreign or malformed ids look like missing ones (no id probing) */
 async function findAccessibleOrder(req, buildQuery) {
@@ -67,8 +44,12 @@ router.post("/", authenticate, async (req, res) => {
     if (!shippingAddress || typeof shippingAddress !== "object" || Array.isArray(shippingAddress)) {
       return res.status(400).json({ success: false, message: "shippingAddress is required" });
     }
-    if (!PAYMENT_METHODS.includes(paymentMethod)) {
-      return res.status(400).json({ success: false, message: `paymentMethod must be one of: ${PAYMENT_METHODS.join(", ")}` });
+    if (!NEW_ORDER_METHODS.includes(paymentMethod)) {
+      return res.status(400).json({ success: false, message: `paymentMethod must be one of: ${NEW_ORDER_METHODS.join(", ")}` });
+    }
+    /* Checked before the cart is claimed: an Online order nobody can pay would strand the cart */
+    if (paymentMethod === "Online" && !config.razorpay.enabled) {
+      return res.status(503).json({ success: false, message: "Online payment is not available" });
     }
     const missing = ADDRESS_FIELDS.filter((f) => typeof shippingAddress[f] !== "string" || !shippingAddress[f].trim());
     if (missing.length) {
@@ -128,20 +109,21 @@ router.post("/", authenticate, async (req, res) => {
         totalPrice,
         coupon:          cart.coupon || null,
         status:          "Pending",
-        paymentStatus:   paymentMethod === "COD" ? "Pending" : "Success",
+        /* Online orders are paid only once Razorpay confirms (services/orderPayments.js) */
+        paymentStatus:   "Pending",
+        paymentExpiresAt: paymentMethod === "Online" ? new Date(Date.now() + ONLINE_PAYMENT_WINDOW_MS) : null,
       });
 
-      /* Simulated gateway: COD stays Pending, everything else succeeds instantly */
-      const transactionId = "TXN" + Date.now() + Math.floor(Math.random() * 1000);
       await Payment.create({
         user:           userId,
         order:          order._id,
         paymentMethod,
         amount:         totalPrice,
-        status:         paymentMethod === "COD" ? "Pending" : "Success",
-        transactionId,
+        status:         "Pending",
+        provider:       paymentMethod === "Online" ? "razorpay" : null,
+        transactionId:  null,
         billingAddress: address,
-        paidAt:         paymentMethod === "COD" ? null : new Date(),
+        paidAt:         null,
       });
     } catch (err) {
       if (order) await Order.findByIdAndDelete(order._id).catch(() => {});
@@ -150,7 +132,7 @@ router.post("/", authenticate, async (req, res) => {
     }
     res.status(201).json({ success: true, message: "Order placed successfully", data: order });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    sendError(res, err);
   }
 });
 
@@ -164,7 +146,7 @@ router.get("/user/:userId", authenticate, requireSelfOrAdmin("userId"), async (r
       .populate("orderItems.product", "name image");
     res.json({ success: true, message: "User orders loaded", data: orders });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    sendError(res, err);
   }
 });
 
@@ -176,7 +158,7 @@ router.get("/", ...adminOnly, async (req, res) => {
     const orders = await Order.find().populate("user", "name email").sort({ createdAt: -1 });
     res.json({ success: true, message: "Orders loaded", data: orders });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    sendError(res, err);
   }
 });
 
@@ -189,7 +171,7 @@ router.get("/:id", authenticate, async (req, res) => {
     if (!order) return res.status(404).json({ success: false, message: "Order not found" });
     res.json({ success: true, message: "Order loaded", data: order });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    sendError(res, err);
   }
 });
 
@@ -206,24 +188,38 @@ const updateStatus = async (req, res) => {
     }
     const order = await Order.findById(req.params.id);
     if (!order) return res.status(404).json({ success: false, message: "Order not found" });
+    if (order.status === "Cancelled") {
+      return res.status(409).json({ success: false, message: "Order is already cancelled" });
+    }
+    /* An unpaid online order can only be cancelled: it must not be confirmed, shipped or delivered */
+    if (order.paymentMethod === "Online" && order.paymentStatus !== "Success" && status !== "Cancelled") {
+      return res.status(409).json({ success: false, message: "Online order is not paid" });
+    }
 
-    order.status = status;
+    const set = { status };
     if (status === "Delivered") {
-      order.deliveredAt   = new Date();
-      order.paymentStatus = "Success";
+      set.deliveredAt = new Date();
+      /* COD is collected on delivery; an Online order is paid only when Razorpay confirms it */
+      if (order.paymentMethod !== "Online") set.paymentStatus = "Success";
     }
     if (status === "Cancelled") {
-      order.cancelledAt   = new Date();
-      if (order.paymentStatus === "Pending") order.paymentStatus = "Failed";
+      set.cancelledAt = new Date();
+      if (order.paymentStatus === "Pending") set.paymentStatus = "Failed";
     }
-    await order.save();
+    /* Conditional on the paymentStatus we read: a Razorpay payment confirmed meanwhile must not be overwritten */
+    const updated = await Order.findOneAndUpdate(
+      { _id: order._id, paymentStatus: order.paymentStatus },
+      { $set: set },
+      { new: true }
+    );
+    if (!updated) return res.status(409).json({ success: false, message: "Order was updated meanwhile; please try again" });
     if (status === "Cancelled") {
       await Payment.updateMany({ order: order._id, status: "Pending" }, { status: "Failed" });
     }
 
-    res.json({ success: true, message: `Order marked as ${status}`, data: order });
+    res.json({ success: true, message: `Order marked as ${status}`, data: updated });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    sendError(res, err);
   }
 };
 router.put("/:id/status", ...adminOnly, updateStatus);
@@ -242,15 +238,26 @@ const cancelOrder = async (req, res) => {
     if (req.user.role !== "admin" && !CANCELLABLE.includes(order.status)) {
       return res.status(400).json({ success: false, message: "This order can no longer be cancelled" });
     }
-    order.status = "Cancelled";
-    order.cancelledAt = new Date();
-    if (order.paymentStatus === "Pending") order.paymentStatus = "Failed";
-    await order.save();
+    /* Refund-on-cancel is not built yet: a paid online order is cancelled by support */
+    if (order.paymentMethod === "Online" && order.paymentStatus === "Success" && req.user.role !== "admin") {
+      return res.status(400).json({ success: false, message: "Contact support to cancel a paid order" });
+    }
+    /* Conditional on the state we checked: a Razorpay payment confirmed meanwhile must not be overwritten */
+    const cancelled = await Order.findOneAndUpdate(
+      { _id: order._id, status: order.status, paymentStatus: order.paymentStatus },
+      { $set: {
+        status:        "Cancelled",
+        cancelledAt:   new Date(),
+        paymentStatus: order.paymentStatus === "Pending" ? "Failed" : order.paymentStatus,
+      } },
+      { new: true }
+    );
+    if (!cancelled) return res.status(409).json({ success: false, message: "Order was updated meanwhile; please try again" });
     await Payment.updateMany({ order: order._id, status: "Pending" }, { status: "Failed" });
 
-    res.json({ success: true, message: "Order cancelled", data: order });
+    res.json({ success: true, message: "Order cancelled", data: cancelled });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    sendError(res, err);
   }
 };
 router.put("/:id/cancel", authenticate, cancelOrder);
@@ -266,7 +273,7 @@ router.delete("/:id", ...adminOnly, async (req, res) => {
     await Payment.deleteMany({ order: order._id });
     res.json({ success: true, message: "Order deleted successfully" });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    sendError(res, err);
   }
 });
 

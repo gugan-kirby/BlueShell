@@ -7,8 +7,13 @@
    0. API CONFIG
    Set USE_API = true once the backend is running.
    Set USE_API = false to use the hardcoded fallback data.
+   Set PRODUCTION_API_BASE when the API is hosted separately
+   (e.g. the Cloudflare-hosted frontend), like "https://api.example.com/api".
 --------------------------------------------------------- */
-const API_BASE  = "http://localhost:5000/api";
+const PRODUCTION_API_BASE = "";
+const IS_LOCALHOST        = ["localhost", "127.0.0.1"].includes(location.hostname);
+const API_BASE  = IS_LOCALHOST ? "http://localhost:5000/api"
+                : PRODUCTION_API_BASE || `${location.origin}/api`;   // same origin when Express serves the frontend (Render)
 const USE_API   = true;
 const TOKEN_KEY = "blueshell_token";
 const USER_KEY  = "blueshell_user";
@@ -44,6 +49,9 @@ function clearSession() {
 /* Last API failure, for showing the server's message to the user.
    Read immediately after the awaited call, before any other await. */
 let lastApiError = null;
+/* HTTP status of the last apiFetch call (0 when unreachable), so callers can
+   tell 200 from 202. Read it immediately after the awaited call. */
+let lastApiStatus = 0;
 function apiErrorMessage(fallback) {
   return lastApiError?.message || fallback;
 }
@@ -54,12 +62,14 @@ function apiErrorMessage(fallback) {
    must not carry (or clear) the session, such as login and register. */
 async function apiFetch(path, { auth = true, ...options } = {}) {
   lastApiError = null;
+  lastApiStatus = 0;
   const token = auth ? authToken() : null;
   try {
     const headers = { "Content-Type": "application/json" };
     if (token) headers.Authorization = `Bearer ${token}`;
     const res  = await fetch(`${API_BASE}${path}`, { ...options, headers: { ...headers, ...options.headers } });
     const body = await res.json().catch(() => ({}));
+    lastApiStatus = res.status;
     /* Expired or revoked session: fall back to guest (only if it is still the session that was sent) */
     if (res.status === 401 && token && authToken() === token) {
       clearSession();
@@ -171,6 +181,29 @@ async function apiUpdateProfile(data) {
 }
 
 /* ─── Payment helpers ──────────────────────────────────── */
+async function apiGetPaymentConfig() { return await apiFetch("/payments/razorpay/config", { auth: false }); }
+async function apiCreateRazorpayOrder(orderId) {
+  return await apiFetch("/payments/razorpay/order", { method: "POST", body: JSON.stringify({ orderId }) });
+}
+/* Returns the order, or null on error. Read lastApiStatus right after: 200 = paid, 202 = still processing. */
+async function apiVerifyRazorpay(orderId, r) {
+  return await apiFetch("/payments/razorpay/verify", { method: "POST", body: JSON.stringify({
+    orderId, razorpay_order_id: r.razorpay_order_id, razorpay_payment_id: r.razorpay_payment_id, razorpay_signature: r.razorpay_signature }) });
+}
+
+let razorpayScript;
+function loadRazorpay() {
+  if (window.Razorpay) return Promise.resolve();
+  razorpayScript ||= new Promise((resolve, reject) => {
+    const s = document.createElement("script");
+    s.src = "https://checkout.razorpay.com/v1/checkout.js";
+    s.onload = resolve;
+    s.onerror = () => { razorpayScript = null; reject(new Error("Could not load Razorpay")); };
+    document.head.appendChild(s);
+  });
+  return razorpayScript;
+}
+
 async function apiCreatePayment(orderId, paymentMethod, paymentDetails) {
   return await apiFetch("/payments", { method: "POST", body: JSON.stringify({ orderId, paymentMethod, paymentDetails }) });
 }
@@ -373,7 +406,13 @@ async function syncOrdersFromAPI() {
         totalAmount:  o.totalPrice,
         paymentMethod: o.paymentMethod,
         paymentStatus: o.paymentStatus,
-        orderStatus:  o.status === "Delivered" ? "DELIVERED" : "CONFIRMED",
+        orderStatus:  o.status === "Delivered" ? "DELIVERED"
+                    : o.status === "Cancelled" ? "CANCELLED"
+                    : (o.paymentMethod === "Online" && o.paymentStatus === "Pending") ? "PENDING"
+                    : "CONFIRMED",
+        paymentExpiresAt: o.paymentExpiresAt || null,
+        razorpayPaymentId: o.razorpayPaymentId || null,
+        cancelledAt:  o.cancelledAt || null,
         createdAt:    o.createdAt,
       }));
       saveJSON(STORAGE.orders, orders);

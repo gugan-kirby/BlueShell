@@ -1,0 +1,33 @@
+# Render Blueprint: one free web service runs the Express API and serves the static frontend,
+# so the site and /api share one origin (no CORS, no separate API URL).
+# Secrets use `sync: false`: Render asks for them when the Blueprint is created; they never live in this repo.
+services:
+  - type: web
+    name: blueshell
+    runtime: node
+    plan: free
+    branch: main
+    autoDeploy: true
+    buildCommand: cd backend && npm ci --omit=dev
+    startCommand: cd backend && node server.js
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      # Render's load balancer is one hop in front of the app (used by the login rate limiter)
+      - key: TRUST_PROXY
+        value: "1"
+      - key: JWT_EXPIRES_IN
+        value: 7d
+      - key: MONGO_URI
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: RAZORPAY_KEY_ID
+        sync: false
+      - key: RAZORPAY_KEY_SECRET
+        sync: false
+      - key: RAZORPAY_WEBHOOK_SECRET
+        sync: false

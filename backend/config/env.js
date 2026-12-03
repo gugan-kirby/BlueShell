@@ -41,12 +41,27 @@ const config = {
     return Number(raw);
   },
 
+  /* Razorpay is optional: without both keys, online payment is disabled and COD still works */
+  get razorpay() {
+    const keyId         = process.env.RAZORPAY_KEY_ID || "";
+    const keySecret     = process.env.RAZORPAY_KEY_SECRET || "";
+    const webhookSecret = process.env.RAZORPAY_WEBHOOK_SECRET || "";
+    if (Boolean(keyId) !== Boolean(keySecret)) {
+      throw new Error("Set both RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET, or neither");
+    }
+    if (keyId && !/^rzp_(test|live)_[A-Za-z0-9]+$/.test(keyId)) {
+      throw new Error("RAZORPAY_KEY_ID must start with rzp_test_ or rzp_live_");
+    }
+    return { keyId, keySecret, webhookSecret, enabled: Boolean(keyId && keySecret) };
+  },
+
   /* Read every required value once so startup fails fast (throws on bad config) */
   validate() {
     void config.mongoUri;
     void config.jwtSecret;
     void config.jwtExpiresIn;
     void config.trustProxy;
+    void config.razorpay;
   },
 };
 

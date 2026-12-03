@@ -259,10 +259,17 @@ describe("cancellation", () => {
 
 describe("payment creation is idempotent", () => {
   const pay = (session, body) => request(app).post("/api/payments").set(auth(session.token)).send(body);
+  /* New orders are COD or Online. UPI/Card orders now exist only as pre-Razorpay data, which the
+     old simulated gateway stored as paid; recreate that shape in the DB to keep covering them. */
   const placeWith = async (session, paymentMethod) => {
     await fillCart(session);
-    const res = await request(app).post("/api/orders").set(auth(session.token)).send({ shippingAddress: address, paymentMethod });
-    return res.body.data;
+    const placeAs = ["COD", "Online"].includes(paymentMethod) ? paymentMethod : "COD";
+    const res = await request(app).post("/api/orders").set(auth(session.token)).send({ shippingAddress: address, paymentMethod: placeAs });
+    expect(res.status).toBe(201);
+    if (placeAs === paymentMethod) return res.body.data;
+    await Order.updateOne({ _id: res.body.data._id }, { paymentMethod, paymentStatus: "Success" });
+    await Payment.updateOne({ order: res.body.data._id }, { paymentMethod, status: "Success", transactionId: "TXN1", paidAt: new Date() });
+    return { ...res.body.data, paymentMethod, paymentStatus: "Success" };
   };
 
   test("a different method than the order's is a 400 and changes nothing", async () => {
