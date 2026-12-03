@@ -26,11 +26,11 @@ function renderCategoryOverview() {
       <a href="categories.html?cat=${encodeURIComponent(c.name)}"
          class="group relative rounded-2xl overflow-hidden border border-slate-200 bg-white shadow-sm hover:shadow-xl transition duration-300">
         <div class="aspect-[4/3] overflow-hidden">
-          <img src="${productImage(c.name)}" class="w-full h-full object-cover transition duration-300 group-hover:scale-105 group-hover:-translate-y-1" alt="${c.name}"/>
+          <img src="${safeUrl(productImage(c.name))}" class="w-full h-full object-cover transition duration-300 group-hover:scale-105 group-hover:-translate-y-1" alt="${esc(c.name)}"/>
         </div>
         <div class="p-4 flex items-center justify-between">
           <div>
-            <p class="font-semibold text-base text-slate-900">${c.name}</p>
+            <p class="font-semibold text-base text-slate-900">${esc(c.name)}</p>
             <p class="text-xs text-slate-500 mt-0.5">${count} products</p>
           </div>
           <span class="text-blue-600 group-hover:translate-x-1 transition text-lg">→</span>

@@ -1,34 +1,40 @@
 {
   "info": {
-    "name": "BlueShell API (No JWT)",
-    "description": "BlueShell e-commerce REST API. No JWT, — every endpoint is open and responses use the { success, message, data } envelope. Login simply validates credentials and returns the user.",
+    "name": "BlueShell API",
+    "description": "BlueShell e-commerce REST API. Bearer JWT auth: run Login first; its test script stores the token in the token collection variable, which the collection-level auth sends on every request. Set adminEmail and adminPassword in your own Postman environment (never commit them). Responses use the { success, message, data } envelope. Cart and wishlist accept a guest_* userId when signed out; when signed in the server always uses the token user.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
+  "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }] },
   "variable": [
+    { "key": "token", "value": "" },
     { "key": "base",   "value": "http://localhost:5000/api" },
     { "key": "userId", "value": "guest_1234" },
-    { "key": "adminEmail",    "value": "admin@example.com" },
-    { "key": "adminPassword", "value": "change-me" }
+    { "key": "adminEmail",    "value": "" },
+    { "key": "adminPassword", "value": "" }
   ],
   "item": [
     { "name": "Auth", "item": [
-      { "name": "Login (no token returned)", "request": {
+      { "name": "Login", "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "const t = pm.response.json().token; if (t) pm.collectionVariables.set('token', t);"
+      ] } }], "request": {
+        "auth": { "type": "noauth" },
         "method": "POST",
         "header": [{ "key": "Content-Type", "value": "application/json" }],
         "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}" },
         "url": "{{base}}/auth/login"
       }},
       { "name": "Register", "request": {
+        "auth": { "type": "noauth" },
         "method": "POST",
         "header": [{ "key": "Content-Type", "value": "application/json" }],
         "body": { "mode": "raw", "raw": "{\n  \"name\": \"Test User\",\n  \"email\": \"test@example.com\",\n  \"password\": \"test@123\"\n}" },
         "url": "{{base}}/auth/register"
       }},
-      { "name": "Get Profile", "request": { "method": "GET", "url": "{{base}}/auth/profile?userId={{userId}}" } },
+      { "name": "Get Profile", "request": { "method": "GET", "url": "{{base}}/auth/profile" } },
       { "name": "Update Profile", "request": {
         "method": "PUT",
         "header": [{ "key": "Content-Type", "value": "application/json" }],
-        "body": { "mode": "raw", "raw": "{\n  \"userId\": \"{{userId}}\",\n  \"phone\": \"+91 99999 99999\"\n}" },
+        "body": { "mode": "raw", "raw": "{\n  \"phone\": \"+91 99999 99999\"\n}" },
         "url": "{{base}}/auth/profile"
       }}
     ]},
@@ -110,19 +116,19 @@
       { "name": "Place Order (from cart)", "request": {
         "method": "POST",
         "header": [{ "key": "Content-Type", "value": "application/json" }],
-        "body": { "mode": "raw", "raw": "{\n  \"userId\": \"{{userId}}\",\n  \"shippingAddress\": {\n    \"name\": \"Hariharan\",\n    \"phone\": \"9876543210\",\n    \"street\": \"42 Shell Street\",\n    \"city\": \"Chennai\",\n    \"state\": \"TN\",\n    \"pincode\": \"600001\"\n  },\n  \"paymentMethod\": \"UPI\"\n}" },
+        "body": { "mode": "raw", "raw": "{\n  \"shippingAddress\": {\n    \"name\": \"Hariharan\",\n    \"phone\": \"9876543210\",\n    \"street\": \"42 Shell Street\",\n    \"city\": \"Chennai\",\n    \"state\": \"TN\",\n    \"pincode\": \"600001\"\n  },\n  \"paymentMethod\": \"UPI\"\n}" },
         "url": "{{base}}/orders"
       }},
       { "name": "All Orders (admin view)", "request": { "method": "GET", "url": "{{base}}/orders" } },
       { "name": "User Orders", "request": { "method": "GET", "url": "{{base}}/orders/user/{{userId}}" } },
       { "name": "Order Details", "request": { "method": "GET", "url": "{{base}}/orders/:orderId" } },
       { "name": "Update Status", "request": {
-        "method": "PATCH",
+        "method": "PUT",
         "header": [{ "key": "Content-Type", "value": "application/json" }],
         "body": { "mode": "raw", "raw": "{\n  \"status\": \"Out for Delivery\"\n}" },
         "url": "{{base}}/orders/:orderId/status"
       }},
-      { "name": "Cancel Order", "request": { "method": "PATCH", "url": "{{base}}/orders/:orderId/cancel" } },
+      { "name": "Cancel Order", "request": { "method": "PUT", "url": "{{base}}/orders/:orderId/cancel" } },
       { "name": "Delete Order", "request": { "method": "DELETE", "url": "{{base}}/orders/:orderId" } }
     ]},
     { "name": "Payments", "item": [
@@ -136,7 +142,7 @@
       }},
       { "name": "Verify Payment", "request": { "method": "PATCH", "url": "{{base}}/payments/:paymentId/verify" } },
       { "name": "Update Status", "request": {
-        "method": "PATCH",
+        "method": "PUT",
         "header": [{ "key": "Content-Type", "value": "application/json" }],
         "body": { "mode": "raw", "raw": "{\n  \"status\": \"Refunded\"\n}" },
         "url": "{{base}}/payments/:paymentId/status"
@@ -152,7 +158,7 @@
         "url": "{{base}}/banners"
       }},
       { "name": "Enable / Disable (PATCH)", "request": {
-        "method": "PATCH",
+        "method": "PUT",
         "header": [{ "key": "Content-Type", "value": "application/json" }],
         "body": { "mode": "raw", "raw": "{\n  \"status\": \"Disabled\"\n}" },
         "url": "{{base}}/banners/:bannerId"

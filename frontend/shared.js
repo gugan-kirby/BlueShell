@@ -8,44 +8,99 @@
    Set USE_API = true once the backend is running.
    Set USE_API = false to use the hardcoded fallback data.
 --------------------------------------------------------- */
-const API_BASE = "http://localhost:5000/api";
-const USE_API  = true;
+const API_BASE  = "http://localhost:5000/api";
+const USE_API   = true;
+const TOKEN_KEY = "blueshell_token";
+const USER_KEY  = "blueshell_user";
 
-/* Fetch wrapper — open endpoints; no credentials travel after login.
-   Unwraps the backend's { success, message, data } envelope automatically. */
-async function apiFetch(path, options = {}) {
+/* ── Session (JWT issued by the server on login/register) ── */
+function authToken() {
+  try { return localStorage.getItem(TOKEN_KEY); } catch { return null; }
+}
+function saveSession(res) {
+  if (res?.user && res?.token) {
+    saveJSON(USER_KEY, res.user);
+    try { localStorage.setItem(TOKEN_KEY, res.token); } catch (e) { /* unavailable */ }
+  }
+}
+/* Drop everything tied to the signed-in user, so a guest never sees their orders, cart or wishlist */
+function resetUserState() {
+  cart = []; wishlist = []; orders = []; appliedCoupon = null;
+  saveJSON(STORAGE.cart,     cart);
+  saveJSON(STORAGE.wishlist, wishlist);
+  saveJSON(STORAGE.orders,   orders);
+  saveJSON(STORAGE.coupon,   null);
+  if (typeof updateCartCount === "function")     updateCartCount();
+  if (typeof updateWishlistCount === "function") updateWishlistCount();
+}
+function clearSession() {
+  try {
+    localStorage.removeItem(USER_KEY);
+    localStorage.removeItem(TOKEN_KEY);
+  } catch (e) { /* unavailable */ }
+  resetUserState();
+}
+
+/* Last API failure, for showing the server's message to the user.
+   Read immediately after the awaited call, before any other await. */
+let lastApiError = null;
+function apiErrorMessage(fallback) {
+  return lastApiError?.message || fallback;
+}
+
+/* Fetch wrapper — attaches the session token when signed in and unwraps
+   the backend's { success, message, data } envelope. Returns null on failure;
+   read apiErrorMessage() for the reason. Pass { auth: false } for calls that
+   must not carry (or clear) the session, such as login and register. */
+async function apiFetch(path, { auth = true, ...options } = {}) {
+  lastApiError = null;
+  const token = auth ? authToken() : null;
   try {
     const headers = { "Content-Type": "application/json" };
-    const res     = await fetch(`${API_BASE}${path}`, { ...options, headers: { ...headers, ...options.headers } });
-    const body    = await res.json();
-    if (!res.ok) throw new Error(body.message || "API error");
+    if (token) headers.Authorization = `Bearer ${token}`;
+    const res  = await fetch(`${API_BASE}${path}`, { ...options, headers: { ...headers, ...options.headers } });
+    const body = await res.json().catch(() => ({}));
+    /* Expired or revoked session: fall back to guest (only if it is still the session that was sent) */
+    if (res.status === 401 && token && authToken() === token) {
+      clearSession();
+      if (typeof renderUserChip === "function") renderUserChip();
+      if (typeof updateSidebarAuth === "function") updateSidebarAuth();
+      if (typeof onSessionExpired === "function") onSessionExpired();
+    }
+    if (!res.ok) {
+      lastApiError = { status: res.status, message: body?.message || "Something went wrong. Please try again." };
+      return null;
+    }
     return body && typeof body === "object" && "data" in body ? body.data : body;
   } catch (err) {
+    lastApiError = { status: 0, message: "Can't reach the server. Please check your connection." };
     console.warn(`API call failed (${path}):`, err.message);
     return null;
   }
 }
 
-/* ─── Auth helpers — simple credential validation, zero tokens ── */
+/* ── Auth helpers ── */
 async function apiRegister(name, email, password, phone) {
-  const res = await apiFetch("/auth/register", { method: "POST", body: JSON.stringify({ name, email, password, phone }) });
-  if (res?.user) saveJSON("blueshell_user", res.user);
+  const res = await apiFetch("/auth/register", { auth: false, method: "POST", body: JSON.stringify({ name, email, password, phone }) });
+  saveSession(res);
   return res;
 }
 async function apiLogin(email, password) {
-  const res = await apiFetch("/auth/login", { method: "POST", body: JSON.stringify({ email, password }) });
-  if (res?.user) saveJSON("blueshell_user", res.user);
+  const res = await apiFetch("/auth/login", { auth: false, method: "POST", body: JSON.stringify({ email, password }) });
+  saveSession(res);
   return res;
 }
 function currentUser() {
-  return loadJSON("blueshell_user", null);
+  return authToken() ? loadJSON(USER_KEY, null) : null;
 }
 function isLoggedIn() {
   return !!currentUser();
 }
-function apiLogout() {
-  localStorage.removeItem("blueshell_user");
-  apiFetch("/auth/logout", { method: "POST" });
+async function apiLogout() {
+  /* apiFetch reads the token synchronously, so it must be called before clearSession() */
+  const p = apiFetch("/auth/logout", { method: "POST" });
+  clearSession();
+  await p;
 }
 
 /* ─── Simple identifier for cart/wishlist (user id or generated guest id) ── */
@@ -83,7 +138,7 @@ async function apiApplyCoupon(code)                    { return await apiFetch("
 
 /* ─── Order helpers ────────────────────────────────────── */
 async function apiCreateOrder(shippingAddress, paymentMethod) {
-  return await apiFetch("/orders", { method: "POST", body: JSON.stringify({ userId: currentUser()?._id, shippingAddress, paymentMethod }) });
+  return await apiFetch("/orders", { method: "POST", body: JSON.stringify({ shippingAddress, paymentMethod }) });
 }
 async function apiGetMyOrders() {
   const u = currentUser();
@@ -104,16 +159,15 @@ async function apiGetStoreCategories(){ return await apiFetch("/categories"); }
 
 /* ─── Contact helpers ──────────────────────────────────── */
 async function apiSendContact(name, email, subject, message) {
-  return await apiFetch("/contact", { method: "POST", body: JSON.stringify({ name, email, subject, message, userId: currentUser()?._id }) });
+  return await apiFetch("/contact", { method: "POST", body: JSON.stringify({ name, email, subject, message }) });
 }
 
 /* ─── Profile helpers ──────────────────────────────────── */
 async function apiGetProfile() {
-  const u = currentUser();
-  return u ? await apiFetch(`/auth/profile?userId=${u._id}`) : null;
+  return isLoggedIn() ? await apiFetch("/auth/profile") : null;
 }
 async function apiUpdateProfile(data) {
-  return await apiFetch("/auth/profile", { method: "PUT", body: JSON.stringify({ ...data, userId: currentUser()?._id }) });
+  return await apiFetch("/auth/profile", { method: "PUT", body: JSON.stringify(data) });
 }
 
 /* ─── Payment helpers ──────────────────────────────────── */
@@ -230,7 +284,7 @@ const HERO_IMAGE   = "https://images.unsplash.com/photo-1607082348824-0a96f2a4b9
 const BANNER_IMAGE = "https://images.unsplash.com/photo-1483985988355-763728e1935b?w=1400&q=90&fit=crop";
 
 function productImage(key, w = 480, h = 480, category = null) {
-  if (key && key.startsWith("http")) return key;
+  if (key && /^https?:\/\//i.test(key)) return key;
   if (PRODUCT_IMAGES[key]) return PRODUCT_IMAGES[key];
   if (CATEGORY_IMAGES[key]) return CATEGORY_IMAGES[key];
   const cat = category || (() => { const p = products.find((prod) => prod.image === key); return p ? p.category : null; })();
@@ -245,7 +299,7 @@ const STORAGE = {
   cart:     "blueshell_cart",
   wishlist: "blueshell_wishlist",
   orders:   "blueshell_orders",
-  user:     "blueshell_user",
+  user:     USER_KEY,
   coupon:   "blueshell_coupon",
 };
 
@@ -261,6 +315,9 @@ let cart     = loadJSON(STORAGE.cart,     []);
 let wishlist = loadJSON(STORAGE.wishlist, []);
 let orders   = loadJSON(STORAGE.orders,   []);
 let appliedCoupon = loadJSON(STORAGE.coupon, null);
+
+/* Sessions from before the token change: user saved but no token. Drop them and their cached orders (addresses). */
+if (!authToken() && loadJSON(USER_KEY, null)) clearSession();
 
 /* ── API product loading ───────────────────────────────── */
 async function loadProductsFromAPI() {
@@ -292,7 +349,7 @@ async function loadProductsFromAPI() {
 }
 
 async function syncCartFromAPI() {
-  if (!USE_API) return;
+  if (!USE_API || !isLoggedIn()) return; /* guests keep their local state */
   try {
     const data = await apiGetCart();
     if (data && data.items) {
@@ -330,15 +387,18 @@ async function syncOrdersFromAPI() {
   } catch (e) { /* ignore */ }
 }
 
+/* Local wishlist = ids of the products the API returned */
+function applyWishlistFromAPI(data) {
+  wishlist = data.map((p) => String(p._id || p));
+  saveJSON(STORAGE.wishlist, wishlist);
+  updateWishlistCount();
+}
+
 async function syncWishlistFromAPI() {
-  if (!USE_API) return;
+  if (!USE_API || !isLoggedIn()) return; /* guests keep their local state */
   try {
     const data = await apiGetWishlist();
-    if (Array.isArray(data)) {
-      wishlist = data.map((p) => String(p._id || p));
-      saveJSON(STORAGE.wishlist, wishlist);
-      updateWishlistCount();
-    }
+    if (Array.isArray(data)) applyWishlistFromAPI(data);
   } catch (e) { /* ignore */ }
 }
 
@@ -365,7 +425,9 @@ function toast(message, type = "success") {
   const colors = { success: "bg-emerald-600", error: "bg-red-600", info: "bg-slate-800" };
   const el = document.createElement("div");
   el.className = `${colors[type]} text-white px-4 py-3 rounded-xl shadow-lg text-sm font-medium flex items-center gap-2 animate-[fadeIn_.25s_ease]`;
-  el.innerHTML = `<span>${message}</span>`;
+  const span = document.createElement("span");
+  span.textContent = message; /* plain text: server messages are never parsed as HTML */
+  el.appendChild(span);
   container.appendChild(el);
   setTimeout(() => {
     el.classList.add("opacity-0", "-translate-y-2");
@@ -377,14 +439,14 @@ function emptyStateHTML(title, sub, action) {
   return `
   <div class="col-span-full flex flex-col items-center justify-center text-center py-20 gap-3">
     <div class="w-16 h-16 rounded-full bg-blue-50 flex items-center justify-center text-blue-500 text-2xl">✕</div>
-    <p class="font-semibold text-slate-900">${title}</p>
-    <p class="text-sm text-slate-500">${sub}</p>
-    ${action ? `<button data-action="${action}" class="mt-2 text-sm font-semibold text-blue-600 hover:underline">Clear filters</button>` : ""}
+    <p class="font-semibold text-slate-900">${esc(title)}</p>
+    <p class="text-sm text-slate-500">${esc(sub)}</p>
+    ${action ? `<button data-action="${esc(action)}" class="mt-2 text-sm font-semibold text-blue-600 hover:underline">Clear filters</button>` : ""}
   </div>`;
 }
 function alertHTML(text, type) {
   const styles = { success: "bg-emerald-50 text-emerald-700 border-emerald-200", error: "bg-red-50 text-red-600 border-red-200" };
-  return `<div class="text-xs font-medium border ${styles[type]} rounded-lg px-3 py-2 mt-2">${text}</div>`;
+  return `<div class="text-xs font-medium border ${styles[type]} rounded-lg px-3 py-2 mt-2">${esc(text)}</div>`;
 }
 
 /* ---------------------------------------------------------
@@ -394,29 +456,29 @@ function productCardHTML(p) {
   const inWishlist = wishlist.includes(String(p.id));
   return `
   <div class="product-card group relative bg-white rounded-2xl border border-slate-200 shadow-sm hover:shadow-xl transition duration-300 overflow-hidden flex flex-col">
-    <div class="relative overflow-hidden aspect-square bg-slate-50 cursor-pointer" data-open-quickview="${p.id}">
-      <img src="${productImage(p.image)}" alt="${p.name}" class="w-full h-full object-cover transition duration-500 group-hover:scale-105" />
-      ${p.discount ? `<span class="absolute top-3 right-3 bg-blue-600 text-white text-xs font-semibold px-2 py-1 rounded-full">-${p.discount}%</span>` : ""}
-      ${p.badge ? `<span class="absolute top-3 left-3 bg-amber-500 text-white text-[11px] font-semibold px-2 py-1 rounded-full">${p.badge}</span>` : ""}
-      <button data-toggle-wishlist="${p.id}" aria-label="Toggle wishlist" class="absolute bottom-3 right-3 w-9 h-9 rounded-full bg-white/90 backdrop-blur flex items-center justify-center shadow hover:scale-110 transition ${inWishlist ? "text-blue-600" : "text-slate-500"}">
+    <div class="relative overflow-hidden aspect-square bg-slate-50 cursor-pointer" data-open-quickview="${esc(p.id)}">
+      <img src="${safeUrl(productImage(p.image))}" alt="${esc(p.name)}" class="w-full h-full object-cover transition duration-500 group-hover:scale-105" />
+      ${p.discount ? `<span class="absolute top-3 right-3 bg-blue-600 text-white text-xs font-semibold px-2 py-1 rounded-full">-${Number(p.discount)}%</span>` : ""}
+      ${p.badge ? `<span class="absolute top-3 left-3 bg-amber-500 text-white text-[11px] font-semibold px-2 py-1 rounded-full">${esc(p.badge)}</span>` : ""}
+      <button data-toggle-wishlist="${esc(p.id)}" aria-label="Toggle wishlist" class="absolute bottom-3 right-3 z-10 w-9 h-9 rounded-full bg-white/90 backdrop-blur flex items-center justify-center shadow hover:scale-110 transition ${inWishlist ? "text-blue-600" : "text-slate-500"}">
         <svg viewBox="0 0 24 24" width="18" height="18" fill="${inWishlist ? "currentColor" : "none"}" stroke="currentColor" stroke-width="2"><path d="M12 21s-7.5-4.6-10-9.1C.6 8.3 2.4 4.5 6 4c2.1-.3 3.9.8 6 3.1C14.1 4.8 15.9 3.7 18 4c3.6.5 5.4 4.3 4 7.9C19.5 16.4 12 21 12 21z"/></svg>
       </button>
-      <div class="absolute inset-x-3 bottom-3 opacity-0 group-hover:opacity-100 transition translate-y-2 group-hover:translate-y-0">
-        <button data-open-quickview="${p.id}" class="w-full bg-white/95 text-slate-900 text-xs font-semibold py-2 rounded-lg shadow hover:bg-white">Quick View</button>
+      <div class="absolute inset-x-3 bottom-14 pointer-events-none group-hover:pointer-events-auto opacity-0 group-hover:opacity-100 transition translate-y-2 group-hover:translate-y-0">
+        <button data-open-quickview="${esc(p.id)}" class="w-full bg-white/95 text-slate-900 text-xs font-semibold py-2 rounded-lg shadow hover:bg-white">Quick View</button>
       </div>
     </div>
     <div class="p-4 flex flex-col gap-1 flex-1">
-      <p class="text-[11px] uppercase tracking-wide text-blue-600 font-semibold">${p.category}</p>
-      <h3 class="text-sm font-semibold text-slate-900 leading-snug">${p.name}</h3>
+      <p class="text-[11px] uppercase tracking-wide text-blue-600 font-semibold">${esc(p.category)}</p>
+      <h3 class="text-sm font-semibold text-slate-900 leading-snug">${esc(p.name)}</h3>
       <div class="flex items-center gap-1 text-amber-500 text-xs">
         <span>${starString(p.rating)}</span>
-        <span class="text-slate-400">(${p.reviews})</span>
+        <span class="text-slate-400">(${Number(p.reviews)})</span>
       </div>
       <div class="mt-1 flex items-baseline gap-2">
         <span class="text-base font-bold text-slate-900">${formatINR(p.price)}</span>
         ${p.oldPrice ? `<span class="text-xs text-slate-400 line-through">${formatINR(p.oldPrice)}</span>` : ""}
       </div>
-      <button data-add-cart="${p.id}" class="mt-3 w-full bg-slate-900 hover:bg-blue-600 text-white text-xs font-semibold py-2.5 rounded-lg transition">Add to Cart</button>
+      <button data-add-cart="${esc(p.id)}" class="mt-3 w-full bg-slate-900 hover:bg-blue-600 text-white text-xs font-semibold py-2.5 rounded-lg transition">Add to Cart</button>
     </div>
   </div>`;
 }
@@ -425,22 +487,22 @@ function productListRowHTML(p) {
   const inWishlist = wishlist.includes(String(p.id));
   return `
   <div class="flex gap-4 bg-white rounded-2xl border border-slate-200 shadow-sm hover:shadow-xl transition p-4">
-    <div class="relative w-32 h-32 shrink-0 rounded-xl overflow-hidden bg-slate-50 cursor-pointer" data-open-quickview="${p.id}">
-      <img src="${productImage(p.image)}" class="w-full h-full object-cover" alt="${p.name}"/>
-      ${p.discount ? `<span class="absolute top-2 right-2 bg-blue-600 text-white text-[10px] font-semibold px-2 py-0.5 rounded-full">-${p.discount}%</span>` : ""}
+    <div class="relative w-32 h-32 shrink-0 rounded-xl overflow-hidden bg-slate-50 cursor-pointer" data-open-quickview="${esc(p.id)}">
+      <img src="${safeUrl(productImage(p.image))}" class="w-full h-full object-cover" alt="${esc(p.name)}"/>
+      ${p.discount ? `<span class="absolute top-2 right-2 bg-blue-600 text-white text-[10px] font-semibold px-2 py-0.5 rounded-full">-${Number(p.discount)}%</span>` : ""}
     </div>
     <div class="flex-1 flex flex-col justify-center gap-1">
-      <p class="text-[11px] uppercase tracking-wide text-blue-600 font-semibold">${p.category}</p>
-      <h3 class="text-sm font-semibold text-slate-900">${p.name}</h3>
-      <div class="flex items-center gap-1 text-amber-500 text-xs"><span>${starString(p.rating)}</span><span class="text-slate-400">(${p.reviews})</span></div>
+      <p class="text-[11px] uppercase tracking-wide text-blue-600 font-semibold">${esc(p.category)}</p>
+      <h3 class="text-sm font-semibold text-slate-900">${esc(p.name)}</h3>
+      <div class="flex items-center gap-1 text-amber-500 text-xs"><span>${starString(p.rating)}</span><span class="text-slate-400">(${Number(p.reviews)})</span></div>
       <div class="flex items-baseline gap-2">
         <span class="text-base font-bold text-slate-900">${formatINR(p.price)}</span>
         ${p.oldPrice ? `<span class="text-xs text-slate-400 line-through">${formatINR(p.oldPrice)}</span>` : ""}
       </div>
     </div>
     <div class="flex flex-col gap-2 justify-center">
-      <button data-add-cart="${p.id}" class="bg-slate-900 hover:bg-blue-600 text-white text-xs font-semibold px-4 py-2 rounded-lg transition">Add to Cart</button>
-      <button data-toggle-wishlist="${p.id}" class="text-xs font-semibold px-4 py-2 rounded-lg border ${inWishlist ? "border-blue-600 text-blue-600" : "border-slate-300 text-slate-600"}">Wishlist</button>
+      <button data-add-cart="${esc(p.id)}" class="bg-slate-900 hover:bg-blue-600 text-white text-xs font-semibold px-4 py-2 rounded-lg transition">Add to Cart</button>
+      <button data-toggle-wishlist="${esc(p.id)}" class="text-xs font-semibold px-4 py-2 rounded-lg border ${inWishlist ? "border-blue-600 text-blue-600" : "border-slate-300 text-slate-600"}">Wishlist</button>
     </div>
   </div>`;
 }
@@ -559,12 +621,12 @@ async function addToWishlist(id) {
   const sid = String(id);
   if (isLoggedIn()) {
     const result = await apiAddToWishlist(sid);
-    if (result && result.wishlist) {
-      await syncWishlistFromAPI();
+    if (Array.isArray(result)) {
+      applyWishlistFromAPI(result);
       toast("Added to wishlist");
     } else {
-      console.error("[Wishlist] Add failed:", result?.message);
-      toast("Failed to add to wishlist", "error");
+      console.error("[Wishlist] Add failed:", apiErrorMessage("unknown error"));
+      toast(apiErrorMessage("Failed to add to wishlist"), "error");
     }
     return;
   }
@@ -577,12 +639,12 @@ async function removeFromWishlist(id) {
   const sid = String(id);
   if (isLoggedIn()) {
     const result = await apiRemoveFromWishlist(sid);
-    if (result && result.wishlist) {
-      await syncWishlistFromAPI();
+    if (Array.isArray(result)) {
+      applyWishlistFromAPI(result);
       toast("Removed from wishlist", "info");
     } else {
-      console.error("[Wishlist] Remove failed:", result?.message);
-      toast("Failed to remove from wishlist", "error");
+      console.error("[Wishlist] Remove failed:", apiErrorMessage("unknown error"));
+      toast(apiErrorMessage("Failed to remove from wishlist"), "error");
     }
     return;
   }
@@ -612,17 +674,17 @@ function openProductModal(id) {
   document.getElementById("quickview-body").innerHTML = `
     <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
       <div class="rounded-2xl overflow-hidden bg-slate-50 aspect-square">
-        <img src="${productImage(p.image, 700, 700)}" class="w-full h-full object-cover" alt="${p.name}"/>
+        <img src="${safeUrl(productImage(p.image, 700, 700))}" class="w-full h-full object-cover" alt="${esc(p.name)}"/>
       </div>
       <div class="flex flex-col gap-3">
-        <p class="text-xs uppercase tracking-wide text-blue-600 font-semibold">${p.category}</p>
-        <h2 class="text-2xl font-bold text-slate-900">${p.name}</h2>
-        <div class="flex items-center gap-2 text-amber-500 text-sm"><span>${starString(p.rating)}</span><span class="text-slate-400">${p.rating} (${p.reviews} reviews)</span></div>
+        <p class="text-xs uppercase tracking-wide text-blue-600 font-semibold">${esc(p.category)}</p>
+        <h2 class="text-2xl font-bold text-slate-900">${esc(p.name)}</h2>
+        <div class="flex items-center gap-2 text-amber-500 text-sm"><span>${starString(p.rating)}</span><span class="text-slate-400">${Number(p.rating)} (${Number(p.reviews)} reviews)</span></div>
         <div class="flex items-baseline gap-3">
           <span class="text-2xl font-bold text-slate-900">${formatINR(p.price)}</span>
-          ${p.oldPrice ? `<span class="text-sm text-slate-400 line-through">${formatINR(p.oldPrice)}</span><span class="text-sm font-semibold text-emerald-600">-${p.discount}%</span>` : ""}
+          ${p.oldPrice ? `<span class="text-sm text-slate-400 line-through">${formatINR(p.oldPrice)}</span><span class="text-sm font-semibold text-emerald-600">-${Number(p.discount)}%</span>` : ""}
         </div>
-        <p class="text-sm text-slate-600 leading-relaxed">Crafted for everyday premium living, ${p.name} pairs quality materials with a considered finish. Part of the BlueShell ${p.category} collection.</p>
+        <p class="text-sm text-slate-600 leading-relaxed">Crafted for everyday premium living, ${esc(p.name)} pairs quality materials with a considered finish. Part of the BlueShell ${esc(p.category)} collection.</p>
         <div class="flex items-center gap-3 mt-2">
           <span class="text-sm font-medium text-slate-700">Quantity</span>
           <div class="flex items-center border border-slate-300 rounded-lg overflow-hidden">
@@ -665,11 +727,11 @@ function handleSearchInput(value) {
     box.innerHTML = `<div class="px-4 py-3 text-sm text-slate-500">No products found.</div>`;
   } else {
     box.innerHTML = matches.map((p) => `
-      <button data-search-select="${p.id}" class="w-full flex items-center gap-3 px-4 py-2.5 hover:bg-blue-50 text-left">
-        <img src="${productImage(p.image)}" class="w-9 h-9 rounded-md object-cover" alt=""/>
+      <button data-search-select="${esc(p.id)}" class="w-full flex items-center gap-3 px-4 py-2.5 hover:bg-blue-50 text-left">
+        <img src="${safeUrl(productImage(p.image))}" class="w-9 h-9 rounded-md object-cover" alt=""/>
         <div>
-          <p class="text-sm font-medium text-slate-900">${p.name}</p>
-          <p class="text-xs text-slate-400">${p.category} · ${formatINR(p.price)}</p>
+          <p class="text-sm font-medium text-slate-900">${esc(p.name)}</p>
+          <p class="text-xs text-slate-400">${esc(p.category)} · ${formatINR(p.price)}</p>
         </div>
       </button>`).join("");
   }
@@ -684,6 +746,21 @@ function handleSearchInput(value) {
 --------------------------------------------------------- */
 function esc(str) {
   return String(str ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+}
+
+/* For src/href attributes: http(s) URLs and same-site relative paths only.
+   Uses the browser's own URL parser, so tab/newline/control-char tricks can't
+   hide a scheme. Returns an attribute-safe (escaped) string. */
+function safeUrl(url, fallback = "#") {
+  const s = String(url ?? "").trim();
+  if (!s || /[\u0000- \\]/.test(s)) return esc(fallback);
+  try {
+    const u = new URL(s, location.href);
+    if (u.protocol !== "http:" && u.protocol !== "https:") return esc(fallback);
+    return esc(s);
+  } catch {
+    return esc(fallback);
+  }
 }
 
 function renderUserChip() {
@@ -706,6 +783,7 @@ function renderUserChip() {
     }
   } else {
     link.innerHTML = `${icon}<span>Guest User</span>`;
+    document.getElementById("nav-admin-link")?.remove();
   }
 }
 

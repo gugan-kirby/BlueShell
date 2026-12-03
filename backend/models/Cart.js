@@ -1,8 +1,9 @@
-const mongoose = require("mongoose");
+const mongoose        = require("mongoose");
+const { discountFor } = require("../utils/pricing");
 
 const cartItemSchema = new mongoose.Schema({
   product:  { type: mongoose.Schema.Types.ObjectId, ref: "Product", required: true },
-  quantity: { type: Number, required: true, min: 1, default: 1 },
+  quantity: { type: Number, required: true, min: 1, max: 99, default: 1, validate: Number.isInteger },
   price:    { type: Number, required: true },
 });
 
@@ -12,7 +13,7 @@ const cartSchema = new mongoose.Schema(
     user:           { type: String, required: true, unique: true },
     items:          [cartItemSchema],
     coupon:         { type: String, default: null },
-    discountAmount: { type: Number, default: 0 },
+    discountAmount: { type: Number, default: 0 }, /* legacy — no longer written; discount is computed from coupon */
   },
   { timestamps: true }
 );
@@ -22,9 +23,12 @@ cartSchema.virtual("subtotal").get(function () {
 });
 
 cartSchema.virtual("total").get(function () {
-  return Math.max(0, this.subtotal - this.discountAmount);
+  return Math.max(0, this.subtotal - discountFor(this.coupon, this.subtotal));
 });
 
-cartSchema.set("toJSON", { virtuals: true });
+cartSchema.set("toJSON", {
+  virtuals: true,
+  transform: (_doc, ret) => { delete ret.discountAmount; return ret; },
+});
 
 module.exports = mongoose.model("Cart", cartSchema);

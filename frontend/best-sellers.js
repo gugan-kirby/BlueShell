@@ -50,18 +50,18 @@ function renderTopPicksBanner() {
   wrap.innerHTML = `
     <div class="flex flex-col sm:flex-row items-center gap-6 bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
       <div class="w-28 h-28 rounded-xl overflow-hidden bg-slate-50 shrink-0">
-        <img src="${productImage(top.image)}" class="w-full h-full object-cover" alt="${top.name}"/>
+        <img src="${safeUrl(productImage(top.image))}" class="w-full h-full object-cover" alt="${esc(top.name)}"/>
       </div>
       <div class="flex-1 text-center sm:text-left">
         <span class="inline-block px-2 py-0.5 bg-amber-100 text-amber-700 text-xs font-semibold rounded-full mb-2">🏆 #1 Best Seller</span>
-        <h3 class="font-display font-bold text-lg text-slate-900">${top.name}</h3>
+        <h3 class="font-display font-bold text-lg text-slate-900">${esc(top.name)}</h3>
         <div class="flex items-center gap-1 text-amber-500 text-sm justify-center sm:justify-start mt-1">
           <span>${starString(top.rating)}</span>
-          <span class="text-slate-400 text-xs">${top.rating} · ${top.reviews} reviews</span>
+          <span class="text-slate-400 text-xs">${Number(top.rating)} · ${Number(top.reviews)} reviews</span>
         </div>
         <p class="text-base font-bold text-slate-900 mt-1">${formatINR(top.price)}</p>
       </div>
-      <button data-add-cart="${top.id}" class="shrink-0 bg-slate-900 hover:bg-blue-600 text-white text-sm font-semibold px-6 py-3 rounded-xl transition">Add to Cart</button>
+      <button data-add-cart="${esc(top.id)}" class="shrink-0 bg-slate-900 hover:bg-blue-600 text-white text-sm font-semibold px-6 py-3 rounded-xl transition">Add to Cart</button>
     </div>`;
 }
 
