@@ -486,7 +486,7 @@ function productCardHTML(p) {
         <span class="text-sm font-semibold text-stone-900">${formatINR(p.price)}</span>
         ${p.oldPrice ? `<span class="text-xs text-stone-400 line-through">${formatINR(p.oldPrice)}</span>` : ""}
       </div>
-      <button data-add-cart="${esc(p.id)}" class="btn btn-secondary btn-sm mt-2 w-full">Add to cart</button>
+      <div data-cart-slot="${esc(p.id)}" data-cart-variant="card">${cartButtonHTML(p.id, "card")}</div>
     </div>
   </div>`;
 }
@@ -509,7 +509,7 @@ function productListRowHTML(p) {
       </div>
     </div>
     <div class="flex flex-col justify-center gap-2">
-      <button data-add-cart="${esc(p.id)}" class="btn btn-primary btn-sm">Add to cart</button>
+      <div data-cart-slot="${esc(p.id)}" data-cart-variant="row" class="flex flex-col">${cartButtonHTML(p.id, "row")}</div>
       <button data-toggle-wishlist="${esc(p.id)}" aria-label="${inWishlist ? "Remove from wishlist" : "Add to wishlist"}" class="btn btn-secondary btn-sm">${icon("heart", inWishlist ? "w-4 h-4 fill-current" : "w-4 h-4")}${inWishlist ? "Saved" : "Save"}</button>
     </div>
   </div>`;
@@ -616,6 +616,31 @@ function updateCartCount() {
     el.textContent = count;
     el.classList.toggle("hidden", count === 0);
   });
+  syncCartButtons();
+}
+
+/* ─── Add to cart / Go to cart ─────────────────────────────
+   Product cards render their cart button into a [data-cart-slot] wrapper.
+   Once a product is in the cart the button becomes a "Go to cart" link.
+   updateCartCount() runs after every cart change (add, remove, server sync),
+   so it refreshes every slot on the page. */
+function inCart(id) {
+  return cart.some((c) => String(c.id) === String(id));
+}
+function cartButtonHTML(id, variant) {
+  if (inCart(id)) {
+    return variant === "row"
+      ? `<a href="account.html#cart" class="btn btn-primary btn-sm">Go to cart${icon("arrow-right", "w-4 h-4")}</a>`
+      : `<a href="account.html#cart" class="btn btn-primary btn-sm mt-2 w-full">Go to cart${icon("arrow-right", "w-4 h-4")}</a>`;
+  }
+  return variant === "row"
+    ? `<button type="button" data-add-cart="${esc(id)}" class="btn btn-primary btn-sm">Add to cart</button>`
+    : `<button type="button" data-add-cart="${esc(id)}" class="btn btn-secondary btn-sm mt-2 w-full">Add to cart</button>`;
+}
+function syncCartButtons() {
+  document.querySelectorAll("[data-cart-slot]").forEach((slot) => {
+    slot.innerHTML = cartButtonHTML(slot.dataset.cartSlot, slot.dataset.cartVariant);
+  });
 }
 
 /* ---------------------------------------------------------
@@ -679,6 +704,7 @@ function openProductModal(id) {
   const modal = document.getElementById("quickview-modal");
   if (!modal) return;
   const inWishlist = wishlist.includes(String(p.id));
+  const alreadyInCart = inCart(p.id);
   document.getElementById("quickview-body").innerHTML = `
     <div class="grid grid-cols-1 gap-8 md:grid-cols-2">
       <div class="aspect-square overflow-hidden rounded-xl bg-stone-100">
@@ -693,6 +719,7 @@ function openProductModal(id) {
           ${p.oldPrice ? `<span class="text-sm text-stone-400 line-through">${formatINR(p.oldPrice)}</span><span class="badge badge-success">-${Number(p.discount)}%</span>` : ""}
         </div>
         ${p.description ? `<p class="text-sm leading-relaxed text-stone-600">${esc(p.description)}</p>` : ""}
+        ${alreadyInCart ? `<p class="mt-2 flex items-center gap-2 text-sm text-stone-600">${icon("check-circle", "w-4 h-4 text-emerald-700")}In your cart</p>` : `
         <div class="mt-2 flex items-center gap-3">
           <span class="text-sm font-medium text-stone-700">Quantity</span>
           <div class="flex items-center rounded-lg border border-stone-300">
@@ -700,18 +727,22 @@ function openProductModal(id) {
             <span id="qv-qty" class="min-w-[2rem] text-center text-sm font-medium" aria-live="polite">1</span>
             <button id="qv-inc" type="button" class="btn-icon h-9 w-9" aria-label="Increase quantity">${icon("plus", "w-4 h-4")}</button>
           </div>
-        </div>
+        </div>`}
         <div class="mt-3 flex gap-3">
-          <button id="qv-add-cart" type="button" class="btn btn-primary btn-lg flex-1">Add to cart</button>
+          ${alreadyInCart
+            ? `<a href="account.html#cart" class="btn btn-primary btn-lg flex-1">Go to cart${icon("arrow-right", "w-4 h-4")}</a>`
+            : `<button id="qv-add-cart" type="button" class="btn btn-primary btn-lg flex-1">Add to cart</button>`}
           <button id="qv-wishlist" type="button" class="btn-icon h-12 w-12 border border-stone-300" aria-label="${inWishlist ? "Remove from wishlist" : "Add to wishlist"}">${icon("heart", inWishlist ? "w-5 h-5 fill-current text-stone-900" : "w-5 h-5")}</button>
         </div>
       </div>
     </div>`;
   modal.classList.remove("hidden");
   document.body.classList.add("overflow-hidden");
-  document.getElementById("qv-inc").onclick = () => { quickViewQty++; document.getElementById("qv-qty").textContent = quickViewQty; };
-  document.getElementById("qv-dec").onclick = () => { quickViewQty = Math.max(1, quickViewQty - 1); document.getElementById("qv-qty").textContent = quickViewQty; };
-  document.getElementById("qv-add-cart").onclick = () => { addToCart(p.id, quickViewQty); closeProductModal(); };
+  if (!alreadyInCart) {
+    document.getElementById("qv-inc").onclick = () => { quickViewQty++; document.getElementById("qv-qty").textContent = quickViewQty; };
+    document.getElementById("qv-dec").onclick = () => { quickViewQty = Math.max(1, quickViewQty - 1); document.getElementById("qv-qty").textContent = quickViewQty; };
+    document.getElementById("qv-add-cart").onclick = () => { addToCart(p.id, quickViewQty); closeProductModal(); };
+  }
   document.getElementById("qv-wishlist").onclick = () => { toggleWishlist(p.id); openProductModal(p.id); };
 }
 function closeProductModal() {
@@ -811,7 +842,14 @@ function initSharedEvents() {
   document.body.addEventListener("click", (e) => {
     // add to cart
     const addBtn = e.target.closest("[data-add-cart]");
-    if (addBtn) { addToCart(addBtn.dataset.addCart); return; }
+    if (addBtn) {
+      /* Block double clicks while a signed-in add is in flight; on success the
+         slot is re-rendered as "Go to cart", on failure the button comes back. */
+      if (addBtn.disabled) return;
+      addBtn.disabled = true;
+      addToCart(addBtn.dataset.addCart).finally(() => { if (addBtn.isConnected) addBtn.disabled = false; });
+      return;
+    }
 
     // wishlist toggle
     const wishBtn = e.target.closest("[data-toggle-wishlist]");
