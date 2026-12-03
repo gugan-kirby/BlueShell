@@ -20,7 +20,8 @@
     "express": "^4.19.2",
     "express-rate-limit": "^8.7.5",
     "jsonwebtoken": "^9.0.3",
-    "mongoose": "^8.4.1"
+    "mongoose": "^8.4.1",
+    "razorpay": "^2.9.8"
   },
   "devDependencies": {
     "jest": "^29.7.0",
