@@ -384,15 +384,18 @@ async function syncOrdersFromAPI() {
   } catch (e) { /* ignore */ }
 }
 
+/* Local wishlist = ids of the products the API returned */
+function applyWishlistFromAPI(data) {
+  wishlist = data.map((p) => String(p._id || p));
+  saveJSON(STORAGE.wishlist, wishlist);
+  updateWishlistCount();
+}
+
 async function syncWishlistFromAPI() {
   if (!USE_API) return;
   try {
     const data = await apiGetWishlist();
-    if (Array.isArray(data)) {
-      wishlist = data.map((p) => String(p._id || p));
-      saveJSON(STORAGE.wishlist, wishlist);
-      updateWishlistCount();
-    }
+    if (Array.isArray(data)) applyWishlistFromAPI(data);
   } catch (e) { /* ignore */ }
 }
 
@@ -615,12 +618,12 @@ async function addToWishlist(id) {
   const sid = String(id);
   if (isLoggedIn()) {
     const result = await apiAddToWishlist(sid);
-    if (result && result.wishlist) {
-      await syncWishlistFromAPI();
+    if (Array.isArray(result)) {
+      applyWishlistFromAPI(result);
       toast("Added to wishlist");
     } else {
-      console.error("[Wishlist] Add failed:", result?.message);
-      toast("Failed to add to wishlist", "error");
+      console.error("[Wishlist] Add failed:", apiErrorMessage("unknown error"));
+      toast(apiErrorMessage("Failed to add to wishlist"), "error");
     }
     return;
   }
@@ -633,12 +636,12 @@ async function removeFromWishlist(id) {
   const sid = String(id);
   if (isLoggedIn()) {
     const result = await apiRemoveFromWishlist(sid);
-    if (result && result.wishlist) {
-      await syncWishlistFromAPI();
+    if (Array.isArray(result)) {
+      applyWishlistFromAPI(result);
       toast("Removed from wishlist", "info");
     } else {
-      console.error("[Wishlist] Remove failed:", result?.message);
-      toast("Failed to remove from wishlist", "error");
+      console.error("[Wishlist] Remove failed:", apiErrorMessage("unknown error"));
+      toast(apiErrorMessage("Failed to remove from wishlist"), "error");
     }
     return;
   }
