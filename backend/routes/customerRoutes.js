@@ -1,6 +1,7 @@
-const express = require("express");
-const User    = require("../models/User");
-const Order   = require("../models/Order");
+const express         = require("express");
+const User            = require("../models/User");
+const Order           = require("../models/Order");
+const { escapeRegex } = require("../utils/regex");
 
 const router = express.Router();
 
@@ -9,11 +10,18 @@ router.get("/", async (req, res) => {
   try {
     const { search, role } = req.query;
     const filter = {};
+    if (role !== undefined && typeof role !== "string") {
+      return res.status(400).json({ success: false, message: "role must be a string" });
+    }
     if (role && role !== "All") filter.role = role;
+    if (search !== undefined && typeof search !== "string") {
+      return res.status(400).json({ success: false, message: "search must be a string" });
+    }
     if (search) {
+      const pattern = escapeRegex(search.slice(0, 100));
       filter.$or = [
-        { name:  { $regex: search, $options: "i" } },
-        { email: { $regex: search, $options: "i" } },
+        { name:  { $regex: pattern, $options: "i" } },
+        { email: { $regex: pattern, $options: "i" } },
       ];
     }
 

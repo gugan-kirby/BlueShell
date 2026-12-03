@@ -1,6 +1,7 @@
 const express       = require("express");
 const Product       = require("../models/Product");
 const { adminOnly } = require("../middleware/auth");
+const { sendError } = require("../utils/http");
 
 const router = express.Router();
 
@@ -58,7 +59,7 @@ router.get("/", async (req, res) => {
       },
     });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    sendError(res, err);
   }
 });
 
@@ -69,7 +70,7 @@ router.get("/all", async (req, res) => {
     const products = await Product.find({ status: "Active" }).sort({ createdAt: -1 });
     res.json({ success: true, message: "All products", data: { products, total: products.length } });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    sendError(res, err);
   }
 });
 
@@ -82,7 +83,7 @@ router.get("/categories", async (req, res) => {
     ]);
     res.json({ success: true, message: "Categories", data: cats.map((c) => ({ name: c._id, count: c.count })) });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    sendError(res, err);
   }
 });
 
@@ -91,7 +92,7 @@ router.get("/featured", async (req, res) => {
     const products = await Product.find({ status: "Active" }).sort({ rating: -1 }).limit(8);
     res.json({ success: true, message: "Featured products", data: products });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    sendError(res, err);
   }
 });
 
@@ -100,7 +101,7 @@ router.get("/best-sellers", async (req, res) => {
     const products = await Product.find({ status: "Active" }).sort({ reviews: -1 }).limit(8);
     res.json({ success: true, message: "Best sellers", data: products });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    sendError(res, err);
   }
 });
 
@@ -109,7 +110,7 @@ router.get("/new-arrivals", async (req, res) => {
     const products = await Product.find({ status: "Active" }).sort({ createdAt: -1 }).limit(8);
     res.json({ success: true, message: "New arrivals", data: products });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    sendError(res, err);
   }
 });
 
@@ -118,7 +119,7 @@ router.get("/deals", async (req, res) => {
     const products = await Product.find({ status: "Active", discount: { $gte: 20 } }).sort({ discount: -1 });
     res.json({ success: true, message: "Deals", data: products });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    sendError(res, err);
   }
 });
 
@@ -131,7 +132,7 @@ router.get("/:id", async (req, res) => {
     if (!product) return res.status(404).json({ success: false, message: "Product not found" });
     res.json({ success: true, message: "Product loaded", data: product });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    sendError(res, err);
   }
 });
 
@@ -147,7 +148,7 @@ router.post("/", ...adminOnly, async (req, res) => {
     const product = await Product.create(req.body);
     res.status(201).json({ success: true, message: "Product created successfully", data: product });
   } catch (err) {
-    res.status(400).json({ success: false, message: err.message });
+    sendError(res, err);
   }
 });
 
@@ -160,7 +161,7 @@ const updateProduct = async (req, res) => {
     if (!product) return res.status(404).json({ success: false, message: "Product not found" });
     res.json({ success: true, message: "Product updated successfully", data: product });
   } catch (err) {
-    res.status(400).json({ success: false, message: err.message });
+    sendError(res, err);
   }
 };
 router.put("/:id", ...adminOnly, updateProduct);
@@ -175,7 +176,7 @@ router.delete("/:id", ...adminOnly, async (req, res) => {
     if (!product) return res.status(404).json({ success: false, message: "Product not found" });
     res.json({ success: true, message: "Product deleted successfully" });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    sendError(res, err);
   }
 });
 

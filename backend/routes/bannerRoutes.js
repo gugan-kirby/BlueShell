@@ -1,6 +1,7 @@
 const express       = require("express");
 const Banner        = require("../models/Banner");
 const { adminOnly } = require("../middleware/auth");
+const { sendError } = require("../utils/http");
 
 const router = express.Router();
 
@@ -12,7 +13,7 @@ router.get("/all", ...adminOnly, async (req, res) => {
     const banners = await Banner.find().sort({ displayOrder: 1, createdAt: -1 });
     res.json({ success: true, message: "All banners", data: banners });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    sendError(res, err);
   }
 });
 
@@ -25,7 +26,7 @@ router.get("/", async (req, res) => {
     const banners = await Banner.find({ status: "Active" }).sort({ displayOrder: 1, createdAt: -1 });
     res.json({ success: true, message: "Banners loaded", data: banners });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    sendError(res, err);
   }
 });
 
@@ -38,7 +39,7 @@ router.get("/:id", async (req, res) => {
     if (!banner) return res.status(404).json({ success: false, message: "Banner not found" });
     res.json({ success: true, message: "Banner loaded", data: banner });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    sendError(res, err);
   }
 });
 
@@ -54,7 +55,7 @@ router.post("/", ...adminOnly, async (req, res) => {
     const banner = await Banner.create(req.body);
     res.status(201).json({ success: true, message: "Banner created successfully", data: banner });
   } catch (err) {
-    res.status(400).json({ success: false, message: err.message });
+    sendError(res, err);
   }
 });
 
@@ -67,7 +68,7 @@ const updateBanner = async (req, res) => {
     if (!banner) return res.status(404).json({ success: false, message: "Banner not found" });
     res.json({ success: true, message: "Banner updated successfully", data: banner });
   } catch (err) {
-    res.status(400).json({ success: false, message: err.message });
+    sendError(res, err);
   }
 };
 router.put("/:id", ...adminOnly, updateBanner);
@@ -82,7 +83,7 @@ router.delete("/:id", ...adminOnly, async (req, res) => {
     if (!banner) return res.status(404).json({ success: false, message: "Banner not found" });
     res.json({ success: true, message: "Banner deleted successfully" });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    sendError(res, err);
   }
 });
 

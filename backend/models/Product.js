@@ -1,4 +1,5 @@
-const mongoose = require("mongoose");
+const mongoose         = require("mongoose");
+const { urlValidator } = require("../utils/url");
 
 const productSchema = new mongoose.Schema(
   {
@@ -11,7 +12,7 @@ const productSchema = new mongoose.Schema(
     discount:    { type: Number, default: 0 },
     rating:      { type: Number, default: 0, min: 0, max: 5 },
     reviews:     { type: Number, default: 0 },
-    image:       { type: String, required: true },
+    image:       { type: String, required: true, validate: urlValidator },
     badge:       { type: String, default: "" },
     stock:       { type: Number, default: 100 },
     status:      { type: String, enum: ["Active", "Disabled"], default: "Active" },

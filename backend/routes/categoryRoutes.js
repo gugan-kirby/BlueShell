@@ -1,6 +1,7 @@
 const express       = require("express");
 const Category      = require("../models/Category");
 const { adminOnly } = require("../middleware/auth");
+const { sendError } = require("../utils/http");
 
 const router = express.Router();
 
@@ -12,7 +13,7 @@ router.get("/all", ...adminOnly, async (req, res) => {
     const categories = await Category.find().sort({ displayOrder: 1, name: 1 });
     res.json({ success: true, message: "All categories", data: categories });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    sendError(res, err);
   }
 });
 
@@ -24,7 +25,7 @@ router.get("/", async (req, res) => {
     const categories = await Category.find({ status: "Active" }).sort({ displayOrder: 1, name: 1 });
     res.json({ success: true, message: "Categories loaded", data: categories });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    sendError(res, err);
   }
 });
 
@@ -37,7 +38,7 @@ router.get("/:id", async (req, res) => {
     if (!category) return res.status(404).json({ success: false, message: "Category not found" });
     res.json({ success: true, message: "Category loaded", data: category });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    sendError(res, err);
   }
 });
 
@@ -55,7 +56,7 @@ router.post("/", ...adminOnly, async (req, res) => {
     const category = await Category.create(req.body);
     res.status(201).json({ success: true, message: "Category created successfully", data: category });
   } catch (err) {
-    res.status(400).json({ success: false, message: err.message });
+    sendError(res, err);
   }
 });
 
@@ -68,7 +69,7 @@ const updateCategory = async (req, res) => {
     if (!category) return res.status(404).json({ success: false, message: "Category not found" });
     res.json({ success: true, message: "Category updated successfully", data: category });
   } catch (err) {
-    res.status(400).json({ success: false, message: err.message });
+    sendError(res, err);
   }
 };
 router.put("/:id", ...adminOnly, updateCategory);
@@ -83,7 +84,7 @@ router.delete("/:id", ...adminOnly, async (req, res) => {
     if (!category) return res.status(404).json({ success: false, message: "Category not found" });
     res.json({ success: true, message: "Category deleted successfully" });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    sendError(res, err);
   }
 });
 
