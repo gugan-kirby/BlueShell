@@ -4,13 +4,15 @@ const { createUser, auth, TEST_PASSWORD } = require("./helpers");
 const User                                = require("../models/User");
 const config                              = require("../config/env");
 
-/* Runs first, before any test changes the setting */
-test("trust proxy stays off unless TRUST_PROXY is set (keeps the library's unconfigured-proxy warning)", () => {
+/* app.js reads config.trustProxy once, at require time, so compare against the same expression
+   (a developer's exported TRUST_PROXY must not fail this test) */
+test("trust proxy follows config.trustProxy, which is off unless TRUST_PROXY is set (keeps the library's unconfigured-proxy warning)", () => {
+  expect(app.get("trust proxy")).toBe(config.trustProxy || false);
+
   const saved = process.env.TRUST_PROXY; /* independent of the developer's shell */
   delete process.env.TRUST_PROXY;
   try {
     expect(config.trustProxy).toBe(0);
-    expect(app.get("trust proxy")).toBe(false);
   } finally {
     if (saved !== undefined) process.env.TRUST_PROXY = saved;
   }

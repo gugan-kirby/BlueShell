@@ -4,6 +4,8 @@ const User                                              = require("../models/Use
 const { signToken }                                     = require("../utils/token");
 const { authenticate }                                  = require("../middleware/auth");
 const { loginLimiter, registerLimiter, profileLimiter } = require("../middleware/rateLimit");
+const { isEmail }                                       = require("../utils/email");
+const { sendError }                                     = require("../utils/http");
 
 const router = express.Router();
 
@@ -17,15 +19,23 @@ const DUMMY_HASH = bcrypt.hashSync("dummy-password-for-timing", 10);
 
 router.post("/register", registerLimiter, async (req, res) => {
   try {
-    const { name, email, password, phone } = req.body;
-    if ([name, email, password].some((v) => typeof v !== "string") || !name.trim() || !email.trim() || !password) {
+    const { name, password, phone } = req.body;
+    const rawEmail = req.body.email;
+    if ([name, rawEmail, password].some((v) => typeof v !== "string") || !name.trim() || !rawEmail.trim() || !password) {
       return res.status(400).json({ success: false, message: "Name, email and password are required" });
+    }
+    const email = rawEmail.trim();
+    if (!isEmail(email)) {
+      return res.status(400).json({ success: false, message: "Please enter a valid email address" });
+    }
+    if (phone !== undefined && phone !== null && (typeof phone !== "string" || phone.length > 20)) {
+      return res.status(400).json({ success: false, message: "Phone must be at most 20 characters" });
     }
     if (password.length < 6) {
       return res.status(400).json({ success: false, message: "Password must be at least 6 characters" });
     }
 
-    const exists = await User.findOne({ email: String(email).toLowerCase() });
+    const exists = await User.findOne({ email: email.toLowerCase() });
     if (exists) {
       return res.status(400).json({ success: false, message: "Email already registered" });
     }
@@ -40,7 +50,13 @@ router.post("/register", registerLimiter, async (req, res) => {
       user:    user.toSafeJSON(),
     });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    if (err?.code === 11000) {
+      return res.status(400).json({ success: false, message: "Email already registered" });
+    }
+    if (err?.name === "ValidationError" || err?.name === "CastError") {
+      return res.status(400).json({ success: false, message: "Invalid registration data" });
+    }
+    return sendError(res, err); /* logs and returns a generic 500 */
   }
 });
 

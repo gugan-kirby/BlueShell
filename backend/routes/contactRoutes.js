@@ -2,11 +2,9 @@ const express                                   = require("express");
 const Contact                                   = require("../models/Contact");
 const { adminOnly, authenticate, optionalAuth } = require("../middleware/auth");
 const { contactLimiter }                        = require("../middleware/rateLimit");
+const { isEmail }                               = require("../utils/email");
 
 const router = express.Router();
-
-/* Groups cannot overlap (no "." inside a label), so matching stays linear */
-const EMAIL_RE = /^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/;
 
 /* POST /api/contact
    Body: { name, email, subject, message } — linked to the user only when signed in */
@@ -23,7 +21,7 @@ router.post("/", contactLimiter, optionalAuth, async (req, res) => {
     if (tooLong.length) {
       return res.status(400).json({ success: false, message: `Too long: ${tooLong.join(", ")}` });
     }
-    if (!EMAIL_RE.test(email)) {
+    if (!isEmail(email)) {
       return res.status(400).json({ success: false, message: "A valid email is required" });
     }
 
