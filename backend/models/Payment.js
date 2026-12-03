@@ -38,6 +38,8 @@ const paymentSchema = new mongoose.Schema(
     method:            { type: String, default: null },   /* method Razorpay reports: upi, card, netbanking, wallet */
     failureReason:     { type: String, default: null },
     refundId:          { type: String, default: null },
+    /* Razorpay payment ids already refunded (or being refunded) for this order: stops double refunds */
+    refundedPaymentIds: { type: [String], default: [] },
   },
   { timestamps: true }
 );

@@ -183,22 +183,28 @@ const updateStatus = async (req, res) => {
     const order = await Order.findById(req.params.id);
     if (!order) return res.status(404).json({ success: false, message: "Order not found" });
 
-    order.status = status;
+    const set = { status };
     if (status === "Delivered") {
-      order.deliveredAt   = new Date();
+      set.deliveredAt = new Date();
       /* COD is collected on delivery; an Online order is paid only when Razorpay confirms it */
-      if (order.paymentMethod !== "Online") order.paymentStatus = "Success";
+      if (order.paymentMethod !== "Online") set.paymentStatus = "Success";
     }
     if (status === "Cancelled") {
-      order.cancelledAt   = new Date();
-      if (order.paymentStatus === "Pending") order.paymentStatus = "Failed";
+      set.cancelledAt = new Date();
+      if (order.paymentStatus === "Pending") set.paymentStatus = "Failed";
     }
-    await order.save();
+    /* Conditional on the paymentStatus we read: a Razorpay payment confirmed meanwhile must not be overwritten */
+    const updated = await Order.findOneAndUpdate(
+      { _id: order._id, paymentStatus: order.paymentStatus },
+      { $set: set },
+      { new: true }
+    );
+    if (!updated) return res.status(409).json({ success: false, message: "Order was updated meanwhile; please try again" });
     if (status === "Cancelled") {
       await Payment.updateMany({ order: order._id, status: "Pending" }, { status: "Failed" });
     }
 
-    res.json({ success: true, message: `Order marked as ${status}`, data: order });
+    res.json({ success: true, message: `Order marked as ${status}`, data: updated });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }
@@ -223,13 +229,20 @@ const cancelOrder = async (req, res) => {
     if (order.paymentMethod === "Online" && order.paymentStatus === "Success" && req.user.role !== "admin") {
       return res.status(400).json({ success: false, message: "Contact support to cancel a paid order" });
     }
-    order.status = "Cancelled";
-    order.cancelledAt = new Date();
-    if (order.paymentStatus === "Pending") order.paymentStatus = "Failed";
-    await order.save();
+    /* Conditional on the state we checked: a Razorpay payment confirmed meanwhile must not be overwritten */
+    const cancelled = await Order.findOneAndUpdate(
+      { _id: order._id, status: order.status, paymentStatus: order.paymentStatus },
+      { $set: {
+        status:        "Cancelled",
+        cancelledAt:   new Date(),
+        paymentStatus: order.paymentStatus === "Pending" ? "Failed" : order.paymentStatus,
+      } },
+      { new: true }
+    );
+    if (!cancelled) return res.status(409).json({ success: false, message: "Order was updated meanwhile; please try again" });
     await Payment.updateMany({ order: order._id, status: "Pending" }, { status: "Failed" });
 
-    res.json({ success: true, message: "Order cancelled", data: order });
+    res.json({ success: true, message: "Order cancelled", data: cancelled });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }
