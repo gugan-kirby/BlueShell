@@ -376,7 +376,7 @@ Leave the logic alone. Change these:
   - **Card:** `group relative flex flex-col`, with no border around the whole card; the image carries the frame.
   - **Image wrapper:** `relative aspect-square overflow-hidden rounded-xl bg-stone-100`. It keeps `data-open-quickview`.
   - **Image:** the `img` uses `group-hover:scale-[1.03] transition duration-500`, plus `loading="lazy"`.
-  - **Badge:** top-left. If the product has a discount, show `badge bg-white text-stone-900` with `−N%`, using the ASCII hyphen-minus `-`. Otherwise, if it has a badge, show `badge bg-white`.
+  - **Badge:** top-left. If the product has a discount, show `badge bg-white text-stone-900` with `-N%` (ASCII hyphen, not U+2212). Otherwise, if it has a badge, show `badge bg-white`.
   - **Wishlist button:** top-right, `btn-icon h-9 w-9 bg-white/90 shadow-sm z-10`, with `aria-label="Add to wishlist"` or `"Remove from wishlist"`. The heart icon gets `fill-current text-stone-900` when the product is in the wishlist and `text-stone-700` when it isn't. These are literal class strings picked by a ternary.
   - **Quick view:** a `btn btn-secondary btn-sm` at `absolute inset-x-3 bottom-3`, shown on hover with `opacity-0 group-hover:opacity-100 pointer-events-none group-hover:pointer-events-auto`. It contains `icon("eye","w-4 h-4")` and the text "Quick view". It must not overlap the wishlist button, which is top-right.
   - **Body:** `pt-3 flex flex-col gap-1 flex-1`. It holds:
