@@ -8,6 +8,7 @@ const cartRoutes     = require("./routes/cartRoutes");
 const wishlistRoutes = require("./routes/wishlistRoutes");
 const contactRoutes  = require("./routes/contactRoutes");
 const paymentRoutes  = require("./routes/paymentRoutes");
+const razorpayRoutes = require("./routes/razorpayRoutes");
 const bannerRoutes   = require("./routes/bannerRoutes");
 const categoryRoutes = require("./routes/categoryRoutes");
 const settingsRoutes = require("./routes/settingsRoutes");
@@ -23,6 +24,8 @@ const FRONTEND_DIR = path.join(__dirname, "..", "frontend");
 
 /* ── Middleware ── */
 app.use(cors({ origin: "*" }));
+/* Razorpay webhook needs the exact raw bytes for its signature: mount before express.json() */
+app.use("/api/payments/razorpay/webhook", express.raw({ type: "application/json", limit: "1mb" }), razorpayRoutes.webhookRouter);
 app.use(express.json({ limit: "5mb" }));
 
 /* ── Serve frontend static files ── */
@@ -35,6 +38,7 @@ app.use("/api/orders",     orderRoutes);
 app.use("/api/cart",       cartRoutes);
 app.use("/api/wishlist",   wishlistRoutes);
 app.use("/api/contact",    contactRoutes);
+app.use("/api/payments/razorpay", razorpayRoutes.router); /* before /api/payments so its /:id doesn't catch these */
 app.use("/api/payments",   paymentRoutes);
 app.use("/api/banners",    bannerRoutes);
 app.use("/api/categories", categoryRoutes);

@@ -128,6 +128,10 @@ router.patch("/:id/verify", ...adminOnly, async (req, res) => {
   try {
     const payment = await Payment.findById(req.params.id);
     if (!payment) return res.status(404).json({ success: false, message: "Payment not found" });
+    /* Only Razorpay can confirm a Razorpay payment */
+    if (payment.provider === "razorpay") {
+      return res.status(409).json({ success: false, message: "Razorpay payments are confirmed by Razorpay, not manually" });
+    }
 
     if (payment.status === "Refunded") {
       return res.status(400).json({ success: false, message: "Cannot verify a refunded payment" });
@@ -177,6 +181,10 @@ const updateStatus = async (req, res) => {
     }
     const payment = await Payment.findById(req.params.id);
     if (!payment) return res.status(404).json({ success: false, message: "Payment not found" });
+    /* Razorpay payments: an admin may record Failed or Refunded (no gateway call), never Success/Pending/Processing */
+    if (payment.provider === "razorpay" && ["Success", "Pending", "Processing"].includes(status)) {
+      return res.status(409).json({ success: false, message: "Razorpay payments are confirmed by Razorpay, not manually" });
+    }
 
     payment.status = status;
     payment.paidAt = status === "Success" ? new Date() : null;

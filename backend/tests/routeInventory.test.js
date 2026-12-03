@@ -56,6 +56,15 @@ const NOT_ADMIN = {
   "paymentRoutes.js POST /": "self",
   "paymentRoutes.js GET /:id": "self",
 
+  /* ── Razorpay: public config; ownership checked inside the handlers (ownOnlineOrder / canAccess)
+     and covered by razorpayRoutes.test.js ── */
+  "razorpayRoutes.js GET /config": "public",
+  "razorpayRoutes.js POST /order": "self",
+  "razorpayRoutes.js POST /verify": "self",
+  /* The webhook (webhookRouter): no user, authenticated by Razorpay's HMAC signature over the raw body,
+     covered by razorpayRoutes.test.js */
+  "razorpayRoutes.js POST /": "public",
+
   /* ── Products: storefront reads ── */
   "productRoutes.js GET /": "public",
   "productRoutes.js GET /all": "public",
@@ -79,9 +88,17 @@ const NOT_ADMIN = {
   "wishlistRoutes.js DELETE /:productId": "owner",
 };
 
+/* A route file exports one router, or an object of routers (razorpayRoutes.js: { router, webhookRouter }).
+   Every exported value is inventoried; a test below fails if any of them is not a router. */
+function routersOf(file) {
+  const mod = require(path.join(__dirname, "../routes", file));
+  return typeof mod === "function" ? [mod] : Object.values(mod);
+}
+
+const isRouter = (r) => typeof r === "function" && Array.isArray(r.stack);
+
 function routesOf(file) {
-  const router = require(path.join(__dirname, "../routes", file));
-  return router.stack
+  return routersOf(file).flatMap((router) => router.stack)
     .filter((layer) => layer.route)
     .flatMap((layer) =>
       Object.keys(layer.route.methods).map((method) => ({
@@ -94,11 +111,25 @@ function routesOf(file) {
 
 const files = fs.readdirSync(path.join(__dirname, "../routes")).filter((f) => f.endsWith(".js") && !ADMIN_ROUTERS.has(f));
 
+test("route files export only routers, and at least one", () => {
+  for (const file of files) {
+    const routers = routersOf(file);
+    expect(routers.length).toBeGreaterThan(0);
+    expect(routers.every(isRouter)).toBe(true);
+  }
+});
+
 test("route files use no nested routers (they would hide routes from this inventory)", () => {
   for (const file of files) {
-    const router = require(path.join(__dirname, "../routes", file));
-    expect(router.stack.every((layer) => layer.route)).toBe(true);
+    for (const router of routersOf(file)) expect(router.stack.every((layer) => layer.route)).toBe(true);
   }
+});
+
+test("every router mounted in app.js comes from an inventoried route file", () => {
+  const known = new Set(fs.readdirSync(path.join(__dirname, "../routes")).filter((f) => f.endsWith(".js")).flatMap(routersOf));
+  const mounted = (app._router ?? app.router).stack.filter((l) => isRouter(l.handle)).map((l) => l.handle);
+  expect(mounted.length).toBeGreaterThan(0);
+  expect(mounted.filter((r) => !known.has(r))).toEqual([]);
 });
 
 const REQUIRES = {
