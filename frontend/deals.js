@@ -50,24 +50,24 @@ function renderHeroDeals() {
     .map(
       (p) => `
     <div class="group relative bg-white rounded-2xl border border-slate-200 shadow-sm hover:shadow-xl transition overflow-hidden flex flex-col">
-      <div class="relative aspect-square overflow-hidden bg-slate-50 cursor-pointer" data-open-quickview="${p.id}">
-        <img src="${productImage(p.image)}" alt="${p.name}" class="w-full h-full object-cover transition duration-500 group-hover:scale-105"/>
-        <span class="absolute top-3 right-3 bg-red-500 text-white text-xs font-bold px-2 py-1 rounded-full">-${p.discount}%</span>
-        ${p.badge ? `<span class="absolute top-3 left-3 bg-amber-500 text-white text-[11px] font-semibold px-2 py-1 rounded-full">${p.badge}</span>` : ""}
+      <div class="relative aspect-square overflow-hidden bg-slate-50 cursor-pointer" data-open-quickview="${esc(p.id)}">
+        <img src="${safeUrl(productImage(p.image))}" alt="${esc(p.name)}" class="w-full h-full object-cover transition duration-500 group-hover:scale-105"/>
+        <span class="absolute top-3 right-3 bg-red-500 text-white text-xs font-bold px-2 py-1 rounded-full">-${Number(p.discount)}%</span>
+        ${p.badge ? `<span class="absolute top-3 left-3 bg-amber-500 text-white text-[11px] font-semibold px-2 py-1 rounded-full">${esc(p.badge)}</span>` : ""}
       </div>
       <div class="p-4 flex flex-col gap-1 flex-1">
-        <p class="text-[11px] uppercase tracking-wide text-blue-600 font-semibold">${p.category}</p>
-        <h3 class="text-sm font-semibold text-slate-900 leading-snug">${p.name}</h3>
+        <p class="text-[11px] uppercase tracking-wide text-blue-600 font-semibold">${esc(p.category)}</p>
+        <h3 class="text-sm font-semibold text-slate-900 leading-snug">${esc(p.name)}</h3>
         <div class="flex items-center gap-1 text-amber-500 text-xs">
           <span>${starString(p.rating)}</span>
-          <span class="text-slate-400">(${p.reviews})</span>
+          <span class="text-slate-400">(${Number(p.reviews)})</span>
         </div>
         <div class="mt-1 flex items-baseline gap-2">
           <span class="text-base font-bold text-slate-900">${formatINR(p.price)}</span>
           ${p.oldPrice ? `<span class="text-xs text-slate-400 line-through">${formatINR(p.oldPrice)}</span>` : ""}
           <span class="text-xs font-semibold text-emerald-600">Save ${formatINR(p.oldPrice - p.price)}</span>
         </div>
-        <button data-add-cart="${p.id}" class="mt-3 w-full bg-slate-900 hover:bg-blue-600 text-white text-xs font-semibold py-2.5 rounded-lg transition">Add to Cart</button>
+        <button data-add-cart="${esc(p.id)}" class="mt-3 w-full bg-slate-900 hover:bg-blue-600 text-white text-xs font-semibold py-2.5 rounded-lg transition">Add to Cart</button>
       </div>
     </div>`
     )

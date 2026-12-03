@@ -284,7 +284,7 @@ const HERO_IMAGE   = "https://images.unsplash.com/photo-1607082348824-0a96f2a4b9
 const BANNER_IMAGE = "https://images.unsplash.com/photo-1483985988355-763728e1935b?w=1400&q=90&fit=crop";
 
 function productImage(key, w = 480, h = 480, category = null) {
-  if (key && key.startsWith("http")) return key;
+  if (key && /^https?:\/\//i.test(key)) return key;
   if (PRODUCT_IMAGES[key]) return PRODUCT_IMAGES[key];
   if (CATEGORY_IMAGES[key]) return CATEGORY_IMAGES[key];
   const cat = category || (() => { const p = products.find((prod) => prod.image === key); return p ? p.category : null; })();
@@ -436,9 +436,9 @@ function emptyStateHTML(title, sub, action) {
   return `
   <div class="col-span-full flex flex-col items-center justify-center text-center py-20 gap-3">
     <div class="w-16 h-16 rounded-full bg-blue-50 flex items-center justify-center text-blue-500 text-2xl">✕</div>
-    <p class="font-semibold text-slate-900">${title}</p>
-    <p class="text-sm text-slate-500">${sub}</p>
-    ${action ? `<button data-action="${action}" class="mt-2 text-sm font-semibold text-blue-600 hover:underline">Clear filters</button>` : ""}
+    <p class="font-semibold text-slate-900">${esc(title)}</p>
+    <p class="text-sm text-slate-500">${esc(sub)}</p>
+    ${action ? `<button data-action="${esc(action)}" class="mt-2 text-sm font-semibold text-blue-600 hover:underline">Clear filters</button>` : ""}
   </div>`;
 }
 function alertHTML(text, type) {
@@ -453,29 +453,29 @@ function productCardHTML(p) {
   const inWishlist = wishlist.includes(String(p.id));
   return `
   <div class="product-card group relative bg-white rounded-2xl border border-slate-200 shadow-sm hover:shadow-xl transition duration-300 overflow-hidden flex flex-col">
-    <div class="relative overflow-hidden aspect-square bg-slate-50 cursor-pointer" data-open-quickview="${p.id}">
-      <img src="${productImage(p.image)}" alt="${p.name}" class="w-full h-full object-cover transition duration-500 group-hover:scale-105" />
-      ${p.discount ? `<span class="absolute top-3 right-3 bg-blue-600 text-white text-xs font-semibold px-2 py-1 rounded-full">-${p.discount}%</span>` : ""}
-      ${p.badge ? `<span class="absolute top-3 left-3 bg-amber-500 text-white text-[11px] font-semibold px-2 py-1 rounded-full">${p.badge}</span>` : ""}
-      <button data-toggle-wishlist="${p.id}" aria-label="Toggle wishlist" class="absolute bottom-3 right-3 w-9 h-9 rounded-full bg-white/90 backdrop-blur flex items-center justify-center shadow hover:scale-110 transition ${inWishlist ? "text-blue-600" : "text-slate-500"}">
+    <div class="relative overflow-hidden aspect-square bg-slate-50 cursor-pointer" data-open-quickview="${esc(p.id)}">
+      <img src="${safeUrl(productImage(p.image))}" alt="${esc(p.name)}" class="w-full h-full object-cover transition duration-500 group-hover:scale-105" />
+      ${p.discount ? `<span class="absolute top-3 right-3 bg-blue-600 text-white text-xs font-semibold px-2 py-1 rounded-full">-${Number(p.discount)}%</span>` : ""}
+      ${p.badge ? `<span class="absolute top-3 left-3 bg-amber-500 text-white text-[11px] font-semibold px-2 py-1 rounded-full">${esc(p.badge)}</span>` : ""}
+      <button data-toggle-wishlist="${esc(p.id)}" aria-label="Toggle wishlist" class="absolute bottom-3 right-3 w-9 h-9 rounded-full bg-white/90 backdrop-blur flex items-center justify-center shadow hover:scale-110 transition ${inWishlist ? "text-blue-600" : "text-slate-500"}">
         <svg viewBox="0 0 24 24" width="18" height="18" fill="${inWishlist ? "currentColor" : "none"}" stroke="currentColor" stroke-width="2"><path d="M12 21s-7.5-4.6-10-9.1C.6 8.3 2.4 4.5 6 4c2.1-.3 3.9.8 6 3.1C14.1 4.8 15.9 3.7 18 4c3.6.5 5.4 4.3 4 7.9C19.5 16.4 12 21 12 21z"/></svg>
       </button>
       <div class="absolute inset-x-3 bottom-3 opacity-0 group-hover:opacity-100 transition translate-y-2 group-hover:translate-y-0">
-        <button data-open-quickview="${p.id}" class="w-full bg-white/95 text-slate-900 text-xs font-semibold py-2 rounded-lg shadow hover:bg-white">Quick View</button>
+        <button data-open-quickview="${esc(p.id)}" class="w-full bg-white/95 text-slate-900 text-xs font-semibold py-2 rounded-lg shadow hover:bg-white">Quick View</button>
       </div>
     </div>
     <div class="p-4 flex flex-col gap-1 flex-1">
-      <p class="text-[11px] uppercase tracking-wide text-blue-600 font-semibold">${p.category}</p>
-      <h3 class="text-sm font-semibold text-slate-900 leading-snug">${p.name}</h3>
+      <p class="text-[11px] uppercase tracking-wide text-blue-600 font-semibold">${esc(p.category)}</p>
+      <h3 class="text-sm font-semibold text-slate-900 leading-snug">${esc(p.name)}</h3>
       <div class="flex items-center gap-1 text-amber-500 text-xs">
         <span>${starString(p.rating)}</span>
-        <span class="text-slate-400">(${p.reviews})</span>
+        <span class="text-slate-400">(${Number(p.reviews)})</span>
       </div>
       <div class="mt-1 flex items-baseline gap-2">
         <span class="text-base font-bold text-slate-900">${formatINR(p.price)}</span>
         ${p.oldPrice ? `<span class="text-xs text-slate-400 line-through">${formatINR(p.oldPrice)}</span>` : ""}
       </div>
-      <button data-add-cart="${p.id}" class="mt-3 w-full bg-slate-900 hover:bg-blue-600 text-white text-xs font-semibold py-2.5 rounded-lg transition">Add to Cart</button>
+      <button data-add-cart="${esc(p.id)}" class="mt-3 w-full bg-slate-900 hover:bg-blue-600 text-white text-xs font-semibold py-2.5 rounded-lg transition">Add to Cart</button>
     </div>
   </div>`;
 }
@@ -484,22 +484,22 @@ function productListRowHTML(p) {
   const inWishlist = wishlist.includes(String(p.id));
   return `
   <div class="flex gap-4 bg-white rounded-2xl border border-slate-200 shadow-sm hover:shadow-xl transition p-4">
-    <div class="relative w-32 h-32 shrink-0 rounded-xl overflow-hidden bg-slate-50 cursor-pointer" data-open-quickview="${p.id}">
-      <img src="${productImage(p.image)}" class="w-full h-full object-cover" alt="${p.name}"/>
-      ${p.discount ? `<span class="absolute top-2 right-2 bg-blue-600 text-white text-[10px] font-semibold px-2 py-0.5 rounded-full">-${p.discount}%</span>` : ""}
+    <div class="relative w-32 h-32 shrink-0 rounded-xl overflow-hidden bg-slate-50 cursor-pointer" data-open-quickview="${esc(p.id)}">
+      <img src="${safeUrl(productImage(p.image))}" class="w-full h-full object-cover" alt="${esc(p.name)}"/>
+      ${p.discount ? `<span class="absolute top-2 right-2 bg-blue-600 text-white text-[10px] font-semibold px-2 py-0.5 rounded-full">-${Number(p.discount)}%</span>` : ""}
     </div>
     <div class="flex-1 flex flex-col justify-center gap-1">
-      <p class="text-[11px] uppercase tracking-wide text-blue-600 font-semibold">${p.category}</p>
-      <h3 class="text-sm font-semibold text-slate-900">${p.name}</h3>
-      <div class="flex items-center gap-1 text-amber-500 text-xs"><span>${starString(p.rating)}</span><span class="text-slate-400">(${p.reviews})</span></div>
+      <p class="text-[11px] uppercase tracking-wide text-blue-600 font-semibold">${esc(p.category)}</p>
+      <h3 class="text-sm font-semibold text-slate-900">${esc(p.name)}</h3>
+      <div class="flex items-center gap-1 text-amber-500 text-xs"><span>${starString(p.rating)}</span><span class="text-slate-400">(${Number(p.reviews)})</span></div>
       <div class="flex items-baseline gap-2">
         <span class="text-base font-bold text-slate-900">${formatINR(p.price)}</span>
         ${p.oldPrice ? `<span class="text-xs text-slate-400 line-through">${formatINR(p.oldPrice)}</span>` : ""}
       </div>
     </div>
     <div class="flex flex-col gap-2 justify-center">
-      <button data-add-cart="${p.id}" class="bg-slate-900 hover:bg-blue-600 text-white text-xs font-semibold px-4 py-2 rounded-lg transition">Add to Cart</button>
-      <button data-toggle-wishlist="${p.id}" class="text-xs font-semibold px-4 py-2 rounded-lg border ${inWishlist ? "border-blue-600 text-blue-600" : "border-slate-300 text-slate-600"}">Wishlist</button>
+      <button data-add-cart="${esc(p.id)}" class="bg-slate-900 hover:bg-blue-600 text-white text-xs font-semibold px-4 py-2 rounded-lg transition">Add to Cart</button>
+      <button data-toggle-wishlist="${esc(p.id)}" class="text-xs font-semibold px-4 py-2 rounded-lg border ${inWishlist ? "border-blue-600 text-blue-600" : "border-slate-300 text-slate-600"}">Wishlist</button>
     </div>
   </div>`;
 }
@@ -671,17 +671,17 @@ function openProductModal(id) {
   document.getElementById("quickview-body").innerHTML = `
     <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
       <div class="rounded-2xl overflow-hidden bg-slate-50 aspect-square">
-        <img src="${productImage(p.image, 700, 700)}" class="w-full h-full object-cover" alt="${p.name}"/>
+        <img src="${safeUrl(productImage(p.image, 700, 700))}" class="w-full h-full object-cover" alt="${esc(p.name)}"/>
       </div>
       <div class="flex flex-col gap-3">
-        <p class="text-xs uppercase tracking-wide text-blue-600 font-semibold">${p.category}</p>
-        <h2 class="text-2xl font-bold text-slate-900">${p.name}</h2>
-        <div class="flex items-center gap-2 text-amber-500 text-sm"><span>${starString(p.rating)}</span><span class="text-slate-400">${p.rating} (${p.reviews} reviews)</span></div>
+        <p class="text-xs uppercase tracking-wide text-blue-600 font-semibold">${esc(p.category)}</p>
+        <h2 class="text-2xl font-bold text-slate-900">${esc(p.name)}</h2>
+        <div class="flex items-center gap-2 text-amber-500 text-sm"><span>${starString(p.rating)}</span><span class="text-slate-400">${Number(p.rating)} (${Number(p.reviews)} reviews)</span></div>
         <div class="flex items-baseline gap-3">
           <span class="text-2xl font-bold text-slate-900">${formatINR(p.price)}</span>
-          ${p.oldPrice ? `<span class="text-sm text-slate-400 line-through">${formatINR(p.oldPrice)}</span><span class="text-sm font-semibold text-emerald-600">-${p.discount}%</span>` : ""}
+          ${p.oldPrice ? `<span class="text-sm text-slate-400 line-through">${formatINR(p.oldPrice)}</span><span class="text-sm font-semibold text-emerald-600">-${Number(p.discount)}%</span>` : ""}
         </div>
-        <p class="text-sm text-slate-600 leading-relaxed">Crafted for everyday premium living, ${p.name} pairs quality materials with a considered finish. Part of the BlueShell ${p.category} collection.</p>
+        <p class="text-sm text-slate-600 leading-relaxed">Crafted for everyday premium living, ${esc(p.name)} pairs quality materials with a considered finish. Part of the BlueShell ${esc(p.category)} collection.</p>
         <div class="flex items-center gap-3 mt-2">
           <span class="text-sm font-medium text-slate-700">Quantity</span>
           <div class="flex items-center border border-slate-300 rounded-lg overflow-hidden">
@@ -724,11 +724,11 @@ function handleSearchInput(value) {
     box.innerHTML = `<div class="px-4 py-3 text-sm text-slate-500">No products found.</div>`;
   } else {
     box.innerHTML = matches.map((p) => `
-      <button data-search-select="${p.id}" class="w-full flex items-center gap-3 px-4 py-2.5 hover:bg-blue-50 text-left">
-        <img src="${productImage(p.image)}" class="w-9 h-9 rounded-md object-cover" alt=""/>
+      <button data-search-select="${esc(p.id)}" class="w-full flex items-center gap-3 px-4 py-2.5 hover:bg-blue-50 text-left">
+        <img src="${safeUrl(productImage(p.image))}" class="w-9 h-9 rounded-md object-cover" alt=""/>
         <div>
-          <p class="text-sm font-medium text-slate-900">${p.name}</p>
-          <p class="text-xs text-slate-400">${p.category} · ${formatINR(p.price)}</p>
+          <p class="text-sm font-medium text-slate-900">${esc(p.name)}</p>
+          <p class="text-xs text-slate-400">${esc(p.category)} · ${formatINR(p.price)}</p>
         </div>
       </button>`).join("");
   }
@@ -743,6 +743,21 @@ function handleSearchInput(value) {
 --------------------------------------------------------- */
 function esc(str) {
   return String(str ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+}
+
+/* For src/href attributes: http(s) URLs and same-site relative paths only.
+   Uses the browser's own URL parser, so tab/newline/control-char tricks can't
+   hide a scheme. Returns an attribute-safe (escaped) string. */
+function safeUrl(url, fallback = "#") {
+  const s = String(url ?? "").trim();
+  if (!s || /[\u0000- \\]/.test(s)) return esc(fallback);
+  try {
+    const u = new URL(s, location.href);
+    if (u.protocol !== "http:" && u.protocol !== "https:") return esc(fallback);
+    return esc(s);
+  } catch {
+    return esc(fallback);
+  }
 }
 
 function renderUserChip() {

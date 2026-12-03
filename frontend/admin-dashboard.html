@@ -371,7 +371,7 @@ const fieldInput = (name, label, value = "", type = "text") => `
 const fieldSelect = (name, label, options, value = "") => `
   <label class="text-sm font-medium text-slate-700 block">${label}
     <select name="${name}" class="mt-1 w-full px-3 py-2.5 rounded-lg border border-slate-200 text-sm bg-white focus:outline-none focus:border-brand-400">
-      ${options.map((o) => `<option ${String(o) === String(value) ? "selected" : ""}>${o}</option>`).join("")}
+      ${options.map((o) => `<option ${String(o) === String(value) ? "selected" : ""}>${esc(o)}</option>`).join("")}
     </select></label>`;
 const fieldTextarea = (name, label, value = "") => `
   <label class="text-sm font-medium text-slate-700 block">${label}
@@ -459,19 +459,19 @@ async function loadProducts() {
     <tr class="hover:bg-slate-50">
       <td class="px-5 py-3">
         <div class="flex items-center gap-3">
-          <img src="${productImage(p.image)}" class="w-11 h-11 rounded-lg object-cover bg-slate-100" alt=""/>
-          <div class="min-w-0"><p class="font-semibold truncate max-w-[220px]">${esc(p.name)}</p><p class="text-xs text-slate-400">${starString(p.rating)} (${p.reviews})</p></div>
+          <img src="${safeUrl(productImage(p.image))}" class="w-11 h-11 rounded-lg object-cover bg-slate-100" alt=""/>
+          <div class="min-w-0"><p class="font-semibold truncate max-w-[220px]">${esc(p.name)}</p><p class="text-xs text-slate-400">${starString(p.rating)} (${Number(p.reviews)})</p></div>
         </div>
       </td>
       <td class="px-4 py-3 text-slate-600">${esc(p.category)}</td>
       <td class="px-4 py-3 text-slate-600">${esc(p.brand || "—")}</td>
       <td class="px-4 py-3 font-semibold whitespace-nowrap">${formatINR(p.price)}</td>
-      <td class="px-4 py-3 ${p.stock <= 10 ? "text-red-600 font-semibold" : "text-slate-600"}">${p.stock}</td>
+      <td class="px-4 py-3 ${p.stock <= 10 ? "text-red-600 font-semibold" : "text-slate-600"}">${Number(p.stock)}</td>
       <td class="px-4 py-3">${statusBadge(p.status || "Active")}</td>
       <td class="px-4 py-3">
         <div class="flex justify-end gap-1.5">
-          <button data-edit-product="${p._id}" class="p-2 rounded-lg hover:bg-blue-50 text-blue-600" title="Edit"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg></button>
-          <button data-del-product="${p._id}" class="p-2 rounded-lg hover:bg-red-50 text-red-500" title="Delete"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>
+          <button data-edit-product="${esc(p._id)}" class="p-2 rounded-lg hover:bg-blue-50 text-blue-600" title="Edit"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg></button>
+          <button data-del-product="${esc(p._id)}" class="p-2 rounded-lg hover:bg-red-50 text-red-500" title="Delete"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>
         </div>
       </td>
     </tr>`).join("")
@@ -544,14 +544,14 @@ async function loadOrders() {
       <td class="px-4 py-3 font-bold whitespace-nowrap">${formatINR(o.totalPrice)}</td>
       <td class="px-4 py-3"><p class="text-xs">${esc(o.paymentMethod)}</p>${statusBadge(o.paymentStatus)}</td>
       <td class="px-4 py-3">
-        <select data-order-status="${o._id}" class="text-xs font-semibold px-2 py-1.5 rounded-lg border border-slate-200 bg-white focus:outline-none focus:border-brand-400">
+        <select data-order-status="${esc(o._id)}" class="text-xs font-semibold px-2 py-1.5 rounded-lg border border-slate-200 bg-white focus:outline-none focus:border-brand-400">
           ${ORDER_STATUSES.map((s) => `<option ${s === o.status ? "selected" : ""}>${s}</option>`).join("")}
         </select>
       </td>
       <td class="px-4 py-3">
         <div class="flex justify-end gap-1.5">
-          <button data-view-order="${o._id}" class="p-2 rounded-lg hover:bg-blue-50 text-blue-600" title="Details"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
-          <button data-del-order="${o._id}" class="p-2 rounded-lg hover:bg-red-50 text-red-500" title="Delete"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg></button>
+          <button data-view-order="${esc(o._id)}" class="p-2 rounded-lg hover:bg-blue-50 text-blue-600" title="Details"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
+          <button data-del-order="${esc(o._id)}" class="p-2 rounded-lg hover:bg-red-50 text-red-500" title="Delete"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg></button>
         </div>
       </td>
     </tr>`).join("")
@@ -574,8 +574,8 @@ function orderDetailsModal(o) {
         <div class="divide-y divide-slate-100 border border-slate-100 rounded-xl">
           ${o.orderItems.map((i) => `
             <div class="flex items-center gap-3 p-3">
-              <img src="${productImage(i.image)}" class="w-10 h-10 rounded-lg object-cover bg-slate-100" alt=""/>
-              <div class="flex-1 min-w-0"><p class="font-semibold truncate">${esc(i.name)}</p><p class="text-xs text-slate-400">Qty × ${i.quantity} @ ${formatINR(i.price)}</p></div>
+              <img src="${safeUrl(productImage(i.image))}" class="w-10 h-10 rounded-lg object-cover bg-slate-100" alt=""/>
+              <div class="flex-1 min-w-0"><p class="font-semibold truncate">${esc(i.name)}</p><p class="text-xs text-slate-400">Qty × ${Number(i.quantity)} @ ${formatINR(i.price)}</p></div>
               <span class="font-semibold">${formatINR(i.price * i.quantity)}</span>
             </div>`).join("")}
         </div>
@@ -607,13 +607,13 @@ async function loadCustomers() {
         </div>
       </td>
       <td class="px-4 py-3">${c.role === "admin" ? `<span class="bg-brand-100 text-brand-700 text-xs font-semibold px-2.5 py-1 rounded-full">admin</span>` : `<span class="bg-slate-100 text-slate-600 text-xs font-semibold px-2.5 py-1 rounded-full">user</span>`}</td>
-      <td class="px-4 py-3 text-slate-600">${c.orderCount ?? 0}</td>
+      <td class="px-4 py-3 text-slate-600">${Number(c.orderCount ?? 0)}</td>
       <td class="px-4 py-3 font-semibold">${formatINR(c.totalSpent || 0)}</td>
       <td class="px-4 py-3 text-slate-500 text-xs">${fmtDate(c.createdAt)}</td>
       <td class="px-4 py-3">
         <div class="flex justify-end gap-1.5">
-          <button data-view-customer="${c._id}" class="p-2 rounded-lg hover:bg-blue-50 text-blue-600" title="Details"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg></button>
-          <button data-del-customer="${c._id}" class="p-2 rounded-lg hover:bg-red-50 text-red-500" title="Delete"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg></button>
+          <button data-view-customer="${esc(c._id)}" class="p-2 rounded-lg hover:bg-blue-50 text-blue-600" title="Details"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg></button>
+          <button data-del-customer="${esc(c._id)}" class="p-2 rounded-lg hover:bg-red-50 text-red-500" title="Delete"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg></button>
         </div>
       </td>
     </tr>`).join("")
@@ -630,7 +630,7 @@ async function loadCategories() {
 
   grid.innerHTML = res.length ? res.map((c) => `
     <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden hover:shadow-md transition">
-      <div class="h-32 bg-slate-100 overflow-hidden"><img src="${c.image || ""}" class="w-full h-full object-cover" alt="" onerror="this.style.display='none'"/></div>
+      <div class="h-32 bg-slate-100 overflow-hidden"><img src="${safeUrl(c.image, "")}" class="w-full h-full object-cover" alt="" onerror="this.style.display='none'"/></div>
       <div class="p-4">
         <div class="flex items-center justify-between gap-2">
           <h3 class="font-bold">${esc(c.name)}</h3>
@@ -638,9 +638,9 @@ async function loadCategories() {
         </div>
         <p class="text-xs text-slate-400 mt-1 line-clamp-2">${esc(c.description || "")}</p>
         <div class="flex gap-2 mt-3">
-          <button data-toggle-category="${c._id}" class="flex-1 text-xs font-semibold py-2 rounded-lg border ${c.status === "Active" ? "border-amber-200 text-amber-600 hover:bg-amber-50" : "border-emerald-200 text-emerald-600 hover:bg-emerald-50"}">${c.status === "Active" ? "Disable" : "Enable"}</button>
-          <button data-edit-category="${c._id}" class="flex-1 text-xs font-semibold py-2 rounded-lg border border-blue-200 text-blue-600 hover:bg-blue-50">Edit</button>
-          <button data-del-category="${c._id}" class="flex-1 text-xs font-semibold py-2 rounded-lg border border-red-200 text-red-500 hover:bg-red-50">Delete</button>
+          <button data-toggle-category="${esc(c._id)}" class="flex-1 text-xs font-semibold py-2 rounded-lg border ${c.status === "Active" ? "border-amber-200 text-amber-600 hover:bg-amber-50" : "border-emerald-200 text-emerald-600 hover:bg-emerald-50"}">${c.status === "Active" ? "Disable" : "Enable"}</button>
+          <button data-edit-category="${esc(c._id)}" class="flex-1 text-xs font-semibold py-2 rounded-lg border border-blue-200 text-blue-600 hover:bg-blue-50">Edit</button>
+          <button data-del-category="${esc(c._id)}" class="flex-1 text-xs font-semibold py-2 rounded-lg border border-red-200 text-red-500 hover:bg-red-50">Delete</button>
         </div>
       </div>
     </div>`).join("")
@@ -670,14 +670,14 @@ async function loadBanners() {
   grid.innerHTML = res.length ? res.map((b) => `
     <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden hover:shadow-md transition">
       <div class="relative h-44 bg-slate-900">
-        <img src="${b.image}" class="absolute inset-0 w-full h-full object-cover opacity-80" alt=""/>
+        <img src="${safeUrl(b.image)}" class="absolute inset-0 w-full h-full object-cover opacity-80" alt=""/>
         <div class="absolute inset-0 bg-gradient-to-r from-slate-900/80 to-transparent"></div>
         <div class="absolute inset-0 flex flex-col justify-center px-6">
           <p class="text-[10px] font-bold uppercase tracking-widest text-brand-300">${esc(b.subtitle || "")}</p>
           <h3 class="font-display font-extrabold text-white text-xl">${esc(b.title)}</h3>
         </div>
         <div class="absolute top-3 right-3 flex items-center gap-2">
-          <span class="text-[10px] font-bold bg-black/50 text-white px-2 py-1 rounded-full">Order ${b.displayOrder}</span>
+          <span class="text-[10px] font-bold bg-black/50 text-white px-2 py-1 rounded-full">Order ${Number(b.displayOrder)}</span>
           ${statusBadge(b.status)}
         </div>
       </div>
@@ -685,9 +685,9 @@ async function loadBanners() {
         <p class="text-xs text-slate-500 line-clamp-2">${esc(b.description || "")}</p>
         <p class="text-[11px] text-slate-400 mt-1">Button: "${esc(b.buttonText)}" → ${esc(b.buttonUrl)}</p>
         <div class="flex gap-2 mt-3">
-          <button data-toggle-banner="${b._id}" class="flex-1 text-xs font-semibold py-2 rounded-lg border ${b.status === "Active" ? "border-amber-200 text-amber-600 hover:bg-amber-50" : "border-emerald-200 text-emerald-600 hover:bg-emerald-50"}">${b.status === "Active" ? "Disable" : "Enable"}</button>
-          <button data-edit-banner="${b._id}" class="flex-1 text-xs font-semibold py-2 rounded-lg border border-blue-200 text-blue-600 hover:bg-blue-50">Edit</button>
-          <button data-del-banner="${b._id}" class="flex-1 text-xs font-semibold py-2 rounded-lg border border-red-200 text-red-500 hover:bg-red-50">Delete</button>
+          <button data-toggle-banner="${esc(b._id)}" class="flex-1 text-xs font-semibold py-2 rounded-lg border ${b.status === "Active" ? "border-amber-200 text-amber-600 hover:bg-amber-50" : "border-emerald-200 text-emerald-600 hover:bg-emerald-50"}">${b.status === "Active" ? "Disable" : "Enable"}</button>
+          <button data-edit-banner="${esc(b._id)}" class="flex-1 text-xs font-semibold py-2 rounded-lg border border-blue-200 text-blue-600 hover:bg-blue-50">Edit</button>
+          <button data-del-banner="${esc(b._id)}" class="flex-1 text-xs font-semibold py-2 rounded-lg border border-red-200 text-red-500 hover:bg-red-50">Delete</button>
         </div>
       </div>
     </div>`).join("")
@@ -733,8 +733,8 @@ async function loadCarts() {
       <div class="space-y-2">
         ${c.items.map((i) => `
           <div class="flex items-center gap-3 bg-slate-50 rounded-xl p-2.5">
-            <img src="${productImage(i.product?.image)}" class="w-9 h-9 rounded-lg object-cover bg-white" alt=""/>
-            <div class="flex-1 min-w-0"><p class="text-xs font-semibold truncate">${esc(i.product?.name || "Deleted product")}</p><p class="text-[11px] text-slate-400">Qty ${i.quantity} × ${formatINR(i.price)}</p></div>
+            <img src="${safeUrl(productImage(i.product?.image))}" class="w-9 h-9 rounded-lg object-cover bg-white" alt=""/>
+            <div class="flex-1 min-w-0"><p class="text-xs font-semibold truncate">${esc(i.product?.name || "Deleted product")}</p><p class="text-[11px] text-slate-400">Qty ${Number(i.quantity)} × ${formatINR(i.price)}</p></div>
             <span class="text-xs font-semibold">${formatINR(i.price * i.quantity)}</span>
           </div>`).join("")}
       </div>
@@ -760,7 +760,7 @@ async function loadWishlists() {
       <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3">
         ${w.products.map((p) => `
           <div class="bg-slate-50 rounded-xl p-2">
-            <img src="${productImage(p.image)}" class="w-full aspect-square object-cover rounded-lg mb-2 bg-white" alt=""/>
+            <img src="${safeUrl(productImage(p.image))}" class="w-full aspect-square object-cover rounded-lg mb-2 bg-white" alt=""/>
             <p class="text-[11px] font-semibold truncate">${esc(p.name)}</p>
             <p class="text-[11px] text-slate-400">${formatINR(p.price)}</p>
           </div>`).join("")}
@@ -786,13 +786,13 @@ async function loadPayments() {
       <td class="px-4 py-3 font-bold whitespace-nowrap">${formatINR(p.amount)}</td>
       <td class="px-4 py-3 text-xs text-slate-500">${fmtDate(p.paidAt || p.createdAt)}</td>
       <td class="px-4 py-3">
-        <select data-payment-status="${p._id}" class="text-xs font-semibold px-2 py-1.5 rounded-lg border border-slate-200 bg-white focus:outline-none focus:border-brand-400">
+        <select data-payment-status="${esc(p._id)}" class="text-xs font-semibold px-2 py-1.5 rounded-lg border border-slate-200 bg-white focus:outline-none focus:border-brand-400">
           ${PAY_STATUSES.map((s) => `<option ${s === p.status ? "selected" : ""}>${s}</option>`).join("")}
         </select>
       </td>
       <td class="px-4 py-3">
         <div class="flex justify-end gap-1.5">
-          ${p.status !== "Success" && p.status !== "Refunded" ? `<button data-verify-payment="${p._id}" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100">Verify</button>` : ""}
+          ${p.status !== "Success" && p.status !== "Refunded" ? `<button data-verify-payment="${esc(p._id)}" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100">Verify</button>` : ""}
         </div>
       </td>
     </tr>`).join("")
