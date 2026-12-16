@@ -2,7 +2,7 @@
 
 BlueShell takes two payment methods at checkout: **Pay online** (Razorpay Standard Checkout) and **Cash on Delivery**. The old simulated UPI, Card and NetBanking methods are no longer accepted for new orders, but existing orders that used them still display correctly.
 
-Design and trade-offs: [specs/2026-12-03-razorpay-design.md](superpowers/specs/2026-12-03-razorpay-design.md).
+Design and trade-offs: [specs/2026-12-03-razorpay-design.md](specs/2026-12-03-razorpay-design.md).
 
 ## Configuration
 
