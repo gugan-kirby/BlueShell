@@ -37,7 +37,6 @@ Cart, orders and payments
 Frontend and auth
 - Guest cart is not merged into the user's cart on login.
 - Checkout's Rs 40 COD fee and unrounded discount differ from the server's totals.
-- Order status is shown as "CONFIRMED" while the server says Pending.
 - Register accepts weak passwords (6 characters). Add a longer minimum and breach-list checks.
 - No log-out-everywhere or forgot-password flow, and no password-change UI; see ADR-0001 for revocation limits.
 - Distributed password guessing is not covered (CAPTCHA or progressive delay, owner notification).

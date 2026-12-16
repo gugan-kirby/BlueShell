@@ -418,10 +418,9 @@ async function syncOrdersFromAPI() {
         totalAmount:  o.totalPrice,
         paymentMethod: o.paymentMethod,
         paymentStatus: o.paymentStatus,
-        orderStatus:  o.status === "Delivered" ? "DELIVERED"
-                    : o.status === "Cancelled" ? "CANCELLED"
-                    : (o.paymentMethod === "Online" && o.paymentStatus === "Pending") ? "PENDING"
-                    : "CONFIRMED",
+        /* The server's own status, upper-cased: PENDING, CONFIRMED, PROCESSING,
+           SHIPPED, OUT FOR DELIVERY, DELIVERED or CANCELLED */
+        orderStatus:  String(o.status || "Pending").toUpperCase(),
         paymentExpiresAt: o.paymentExpiresAt || null,
         razorpayPaymentId: o.razorpayPaymentId || null,
         cancelledAt:  o.cancelledAt || null,

@@ -165,6 +165,7 @@ const ORDER_BADGE_CLASSES = {
   CONFIRMED:  "badge badge-accent",
   PROCESSING: "badge badge-accent",
   SHIPPED:    "badge badge-accent",
+  "OUT FOR DELIVERY": "badge badge-accent",
   DELIVERED:  "badge badge-success",
   CANCELLED:  "badge badge-danger",
   FAILED:     "badge badge-danger",
@@ -184,6 +185,10 @@ function isAwaitingPayment(o) {
 function paymentWindowMinutes(o) {
   const t = Date.parse(o.paymentExpiresAt);
   return Number.isFinite(t) ? Math.ceil((t - Date.now()) / 60000) : 0;
+}
+/* Placed and not cancelled or failed: it can be tracked and has an invoice */
+function hasTrackingAndInvoice(o) {
+  return !isAwaitingPayment(o) && o.orderStatus !== "CANCELLED" && o.orderStatus !== "FAILED";
 }
 /* Plain-text payment label shared by the invoice and tracking views */
 function paymentLabel(o) {
@@ -232,7 +237,7 @@ function renderOrders() {
       })() : ""}
       ${o.orderStatus === "CANCELLED" && o.paymentMethod === "Online" && o.paymentStatus === "Failed" ? `
       <p class="mt-4 text-sm text-stone-500">Payment window expired</p>` : ""}
-      ${o.orderStatus === "CONFIRMED" ? `
+      ${hasTrackingAndInvoice(o) ? `
       <div class="mt-4 flex gap-4">
         <button type="button" data-view-tracking="${esc(o.orderId)}" class="link text-sm">Track order</button>
         <button type="button" data-view-invoice="${esc(o.orderId)}" class="link text-sm">View invoice</button>
