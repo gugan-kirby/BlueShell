@@ -165,6 +165,7 @@ const ORDER_BADGE_CLASSES = {
   CONFIRMED:  "badge badge-accent",
   PROCESSING: "badge badge-accent",
   SHIPPED:    "badge badge-accent",
+  "OUT FOR DELIVERY": "badge badge-accent",
   DELIVERED:  "badge badge-success",
   CANCELLED:  "badge badge-danger",
   FAILED:     "badge badge-danger",
@@ -184,6 +185,10 @@ function isAwaitingPayment(o) {
 function paymentWindowMinutes(o) {
   const t = Date.parse(o.paymentExpiresAt);
   return Number.isFinite(t) ? Math.ceil((t - Date.now()) / 60000) : 0;
+}
+/* Placed and not cancelled or failed: it can be tracked and has an invoice */
+function hasTrackingAndInvoice(o) {
+  return !isAwaitingPayment(o) && o.orderStatus !== "CANCELLED" && o.orderStatus !== "FAILED";
 }
 /* Plain-text payment label shared by the invoice and tracking views */
 function paymentLabel(o) {
@@ -232,7 +237,7 @@ function renderOrders() {
       })() : ""}
       ${o.orderStatus === "CANCELLED" && o.paymentMethod === "Online" && o.paymentStatus === "Failed" ? `
       <p class="mt-4 text-sm text-stone-500">Payment window expired</p>` : ""}
-      ${o.orderStatus === "CONFIRMED" ? `
+      ${hasTrackingAndInvoice(o) ? `
       <div class="mt-4 flex gap-4">
         <button type="button" data-view-tracking="${esc(o.orderId)}" class="link text-sm">Track order</button>
         <button type="button" data-view-invoice="${esc(o.orderId)}" class="link text-sm">View invoice</button>
@@ -525,19 +530,36 @@ function showPaymentFailed() {
 /* ---------------------------------------------------------
    ORDER TRACKING
 --------------------------------------------------------- */
+/* Server order statuses in delivery order, with their timeline labels */
+const TRACKING_STAGES = [
+  ["PENDING",          "Order placed"],
+  ["CONFIRMED",        "Confirmed"],
+  ["PROCESSING",       "Processing"],
+  ["SHIPPED",          "Shipped"],
+  ["OUT FOR DELIVERY", "Out for delivery"],
+  ["DELIVERED",        "Delivered"],
+];
+
 function renderTracking(orderId) {
   const order = orderId ? orders.find((o) => o.orderId === orderId) : (currentOrder || orders[0]);
   const wrap  = document.getElementById("tracking-content");
   if (!wrap) return;
   if (!order) { wrap.innerHTML = emptyStateHTML("No orders yet.", "Place an order to track it here.", null); return; }
-  const stages = ["Order Confirmed", "Processing", "Packed", "Shipped", "Out for Delivery", "Delivered"];
-  const currentIndex = 1;
-  wrap.innerHTML = `
+  const stages = TRACKING_STAGES.map(([, label]) => label);
+  const currentIndex = Math.max(0, TRACKING_STAGES.findIndex(([status]) => status === order.orderStatus));
+  const header = `
     <div class="card mb-6 p-6">
       <p class="text-sm text-stone-500">Order ID</p>
       <p class="break-all text-lg font-semibold">#${esc(order.orderId)}</p>
       <p class="mt-2 text-sm text-stone-500">Payment: <span class="font-medium text-stone-900">${esc(paymentLabel(order))}</span></p>
-    </div>
+    </div>`;
+  if (!hasTrackingAndInvoice(order)) {
+    wrap.innerHTML = header + `<div class="card p-6 text-sm text-stone-600">${
+      isAwaitingPayment(order) ? "Tracking starts once the payment is received."
+      : order.orderStatus === "FAILED" ? "Payment for this order failed." : "This order was cancelled."}</div>`;
+    return;
+  }
+  wrap.innerHTML = header + `
     <div class="card overflow-x-auto p-6 sm:p-8">
       <div class="relative flex min-w-[560px] items-start justify-between">
         <div class="absolute left-0 right-0 top-4 h-1 bg-stone-100"></div>
