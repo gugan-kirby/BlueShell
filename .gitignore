@@ -7,9 +7,7 @@ node_modules/
 !.env.example
 
 # Local tooling
-.claude/
 .vscode/
-.playwright-mcp/
 .idea/
 
 # Logs
